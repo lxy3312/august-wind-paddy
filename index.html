@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang='zh-CN'>
+<head>
+<meta charset='utf-8'>
+<meta name='viewport' content='width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no'>
+<meta name='theme-color' content='#268abb'>
+<meta name='description' content='风掠过青田，几面黑旗在远处飘动。走进八月的午后，听蝉鸣，等天色渐晚。'>
+<title>八月的风 · 晴夏</title>
+<link rel='icon' href='data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Crect width=%2764%27 height=%2764%27 rx=%2715%27 fill=%27%231879a4%27/%3E%3Cpath fill=%27%23fff%27 d=%27M9 20 Q34 22 33 43 Q42 16 56 12 Q44 24 34 52 Q21 27 9 20%27/%3E%3C/svg%3E'>
+<link rel="stylesheet" href="style.css">
+<link rel="preload" href="assets/headphones.png" as="image">
+</head>
+<body class='film'>
+<main>
+<canvas id='field' aria-label='第一人称稻田。按住拖动环顾，WASD 或方向键移动，点击画面吹起一阵风。'></canvas>
+<div class='veil' id='sunset'></div><div class='veil' id='gold'></div><div id='grain'></div>
+<div id='ui'>
+<header class='row'>
+<div><h1>八月的风</h1><mark>WIND IN AUGUST</mark></div>
+<div class='actions'>
+<button class='pill' aria-pressed='false' id='sound' title='打开蝉鸣与风声 (M)' aria-label='蝉鸣与风声'><svg class='waves' viewBox='0 0 24 24'><path d='M2 9v6'/><path d='M7 5v14'/><path d='M12 2v20'/><path d='M17 6v12'/><path d='M22 9v6'/></svg><span>蝉鸣</span></button>
+<button class='round' id='full' title='全屏 (F)' aria-label='全屏'><svg viewBox='0 0 24 24'><path d='M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5'/></svg></button>
+<button class='round' id='help' aria-label='漫游指南' title='漫游指南 (?)'>?</button>
+</div>
+</header>
+<footer class='row'>
+<button id='light' title='切换到傍晚 (T)' aria-label='切换到傍晚'><svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='4.5'/><path d='M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2 2m11.6 11.6 2 2m0-15.6-2 2M6.2 17.8l-2 2'/></svg><span>14:26</span><small>午后</small></button>
+<div class='moves'><button class='pill' id='focus' aria-pressed='false' title='看近景 (C)'><svg viewBox='0 0 24 24'><path d='M9 3H4a1 1 0 0 0-1 1v5m0 6v5a1 1 0 0 0 1 1h5m6 0h5a1 1 0 0 0 1-1v-5m0-6V4a1 1 0 0 0-1-1h-5'/><circle cx='12' cy='12' r='4'/></svg><span>近景</span></button>
+<button class='pill' id='walk' aria-pressed='false' title='在青田中漫步 (空格)'><svg viewBox='0 0 24 24'><path d='M6.8 4.8a1 1 0 0 1 1.5-.8l11 7.2a1 1 0 0 1 0 1.6L8.3 20a1 1 0 0 1-1.5-.8Z' fill='currentColor' stroke='none'/></svg><span>漫步</span></button></div>
+</footer></div>
+<div id='tip'><span class='desktop'><svg viewBox='0 0 16 22'><rect x='1.4' y='1.2' width='13.2' height='19.6' rx='6.6'/><path d='M8 5v4'/></svg>拖动环顾</span><i class='desktop'></i><span class='desktop'><kbd>WASD</kbd>行走</span><i class='desktop'></i><span class='desktop'>点击起风</span><span class='touch'>滑动环顾　·　轻触起风</span></div>
+<button class='round' id='wake' tabindex='-1' aria-label='显示界面'><svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='3'/><path d='M2 12q10-15 20 0-10 15-20 0Z'/></svg></button>
+<div id='stick'><b></b></div>
+<div id='toast' role='status'></div>
+<dialog id='guide'>
+<form method='dialog'><h2>漫游指南</h2><button aria-label='关闭' autofocus><svg viewBox='0 0 24 24'><path d='m6 6 12 12M6 18 18 6'/></svg></button></form>
+<p>环顾四周<kbd>拖动画面</kbd></p>
+<p class='desktop'>行走<kbd>W A S D　/　方向键</kbd></p>
+<p class='touch'>行走<kbd>在左下方按住滑动</kbd></p>
+<p>让风吹过稻田<kbd>轻点画面</kbd></p>
+<p class='desktop filmOnly'>切换近景与远景<kbd>C</kbd></p>
+<p class='desktop'>自动漫步<kbd>空格</kbd></p>
+<p class='desktop'>切换午后与傍晚<kbd>T</kbd></p>
+<p class='desktop'>蝉鸣与风声<kbd>M</kbd></p>
+<p class='desktop'>回到起点<kbd>R</kbd></p>
+<p class='touch'>切换时间<kbd>轻点左下角时钟</kbd></p>
+<button class='pill' id='place' title='切换场景 (V)'>切换到田埂</button><button class='pill' id='hide'>隐藏界面 <kbd class='desktop'>H</kbd></button>
+<button class='pill touch' id='back' style='margin:10px auto 0;width:100%'>回到起点</button>
+<a id='savePhoto' download='八月的风-人物原图.png' style='display:block;color:#ffffee;font-size:13px;text-align:center;text-underline-offset:4px;padding:18px 0 1px'>保存人物原图 · PNG</a>
+</dialog>
+</main>
+<script src="js/audio.js"></script>
+<script src="js/world.js"></script>
+<script src="js/film.js"></script>
+<script src="js/scene.js"></script>
+</body></html>
