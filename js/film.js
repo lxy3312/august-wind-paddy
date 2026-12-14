@@ -41,7 +41,7 @@ const edgeOfTown=border();
 const cloudPhoto=new Image();
 let mirroredSky=null;
 cloudPhoto.onload=()=>{
-  const w=cloudPhoto.naturalWidth,h=Math.round(cloudPhoto.naturalHeight*.934);
+  const w=cloudPhoto.naturalWidth,h=Math.round(cloudPhoto.naturalHeight*.879);
   const sky=surface(w*2,h);
   sky.drawImage(cloudPhoto,0,0,w,h,0,0,w,h);
   sky.translate(w*2,0);sky.scale(-1,1);
@@ -53,12 +53,12 @@ function cloudWindow(){
   if(!mirroredSky||horizon<1)return;
   const width=mirroredSky.width,height=mirroredSky.height;
   const span=Math.min(width*.44,Math.round((Math.atan(W/(2*F))*2/PI)*width*.5));
-  const center=(.55+aza()/(PI*1.2)-.0025*sin(clock*.019))*width*.5;
+  const center=(.405+aza()/PI-.006*sin(clock*.025))*width*.5;
   const source=((center-span*.5)%width+width)%width;
   const split=Math.min(span,width-source);
   const viewTop=Math.min(height*.45,Math.max(4,Math.round(height*(.61-.58*horizon/H))));
   const sy=height-viewTop, first=W*split/span;
-  ctx.save();ctx.globalAlpha=.78-.19*dusk;
+  ctx.save();ctx.globalAlpha=.86-.12*dusk;
   if(dusk>.002)ctx.filter='brightness('+(1-.11*dusk)+') saturate('+(1-.25*dusk)+') sepia('+(.31*dusk)+')';
   ctx.drawImage(mirroredSky,source,viewTop,split,sy,0,0,first,horizon+1);
   if(first<W-.001)ctx.drawImage(mirroredSky,0,viewTop,span-split,sy,first,0,W-first,horizon+1);
@@ -73,23 +73,23 @@ function atmosphere(){
     [1,tone([225,239,217],[250,225,182])]]);
   ctx.fillStyle=skycol;ctx.fillRect(0,0,W,H);
   if(skyDay.width){
-    ctx.globalAlpha=(.48+.29*(1-u))*(1-.88*dusk);
+    ctx.globalAlpha=(.48+.29*(1-u))*(1-.91*dusk);
     panorama(skyDay,-.055-clock*.00018,0,.84);
     if(dusk&&skyDusk.width){ctx.globalAlpha=dusk*(.08+.38*(1-u));panorama(skyDusk,-.055-clock*.00018,0,.84)}
     ctx.globalAlpha=1;
   }
   cloudWindow();
-  const sunx=W*.5+F*Math.tan(-1.41-aza()),suny=horizon-F*(.248-.159*dusk);
-  if(cos(-1.41-aza())>0){
+  const sunx=W*.5+F*Math.tan(-.395-aza()),suny=horizon-F*(.248-.159*dusk);
+  if(cos(-.395-aza())>0){
     let radius=F*.76;
     let g=ctx.createRadialGradient(sunx,suny,1,sunx,suny,radius);
-    g.addColorStop(0,tone([255,255,255],[255,252,233],dusk,.64+.17*dusk));
-    g.addColorStop(.23,tone([255,255,251],[255,242,205],dusk,.27+.19*dusk));
+    g.addColorStop(0,tone([255,255,255],[255,252,233],dusk,.69+.21*dusk));
+    g.addColorStop(.23,tone([255,255,251],[255,242,205],dusk,.34+.20*dusk));
     g.addColorStop(1,'rgba(255,243,208,0)');
     ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
   }
   ctx.save();
-  ctx.globalAlpha=.23+.26*dusk+.09*(1-u);
+  ctx.globalAlpha=.30+.39*dusk+.16*(1-u);
   panorama(edgeOfTown,0,1,.84);
   ctx.restore();
   // The transmission line is behind the paddies and nearly lost in the humid air.
@@ -99,8 +99,8 @@ function atmosphere(){
     let p=project(xx,y,zz);
     if(p[2]<34)continue;
     let c=ctx;c.save();c.translate(p[0],p[1]);c.scale(p[3],p[3]);
-    c.strokeStyle=tone([112,147,148],[50,63,74],dusk,.23+.13*dusk);
-    c.lineWidth=.35;c.beginPath();
+    c.strokeStyle=tone([112,147,148],[50,63,74],dusk,.31+.18*dusk);
+    c.lineWidth=.42;c.beginPath();
     c.moveTo(-3.2,31);c.lineTo(0,0);c.lineTo(3.2,31);
     for(let n=0;n<6;n++){let r=5+n*4,w=r*.105;c.moveTo(-w,r);c.lineTo(w+.42,r+4);c.moveTo(w,r);c.lineTo(-w-.42,r+4)}
     for(let n=1;n<4;n++){c.moveTo(-4.25,n*4);c.lineTo(4.25,n*4)}
@@ -108,7 +108,7 @@ function atmosphere(){
     if(last&&p[2]>70)for(let n=1;n<4;n++){
       let h=n*4;
       c.beginPath();c.moveTo(p[0],p[1]+h*p[3]);c.quadraticCurveTo((p[0]+last[0])*.5,(p[1]+last[1])*.5+(h+12)*p[3],last[0],last[1]+h*last[3]);
-      c.lineWidth=.45;c.strokeStyle='rgba(79,113,112,.13)';c.stroke();
+      c.lineWidth=.45;c.strokeStyle='rgba(69,98,100,.2)';c.stroke();
     }
     last=p;
   }
@@ -118,9 +118,8 @@ function atmosphere(){
   for(let j=0;j<6;j++){
     let x0=0,x1=W,p0=y+F*[.008,.018,.038,.045,.067,.097][j],slope=.019*sin(j*34.124+camera.yaw*3.7)-.022;
     let dy=slope*W*.5;
-    if(j===1||j===3||j===5)continue;
-    const thickness=F*(.0007+.0012*(j%3));
-    ctx.fillStyle=tone([50,93,17],[63,49,24],dusk,.125+(.5*j%2)*.035);
+    const thickness=F*(.001+.0015*(j%3));
+    ctx.fillStyle=tone([50,93,17],[63,49,24],dusk,.24+(.5*j%2)*.09);
     ctx.beginPath();ctx.moveTo(0,p0-dy);ctx.lineTo(x1,p0+dy);ctx.lineTo(x1,p0+dy+thickness);ctx.lineTo(0,p0-dy+thickness);ctx.fill();
   }
 }
@@ -129,7 +128,7 @@ function drawFlag(c,x,y,h,t,seed,gust=0,haze=0){
   const p=seed*TAU;
   const w=min(1,.47+.20*sin(t*1.75+p)+.11*sin(t*3.7+p*.4)+gust*.61);
   const n=h<24?9:23,up=[],down=[],shade=[];
-  c.save();c.translate(x,y);c.scale(h,h);c.globalAlpha*=.90-.79*haze;
+  c.save();c.translate(x,y);c.scale(h,h);c.globalAlpha*=1-.74*haze;
   c.beginPath();c.moveTo(-.019,1.17);c.lineTo(0,0);
   c.strokeStyle='#221f13';c.lineWidth=max(.014,.84/h);c.stroke();
   c.beginPath();c.moveTo(-.017,1);c.lineTo(.002,.02);
@@ -159,73 +158,45 @@ function surge(x,z){
   }
   return min(1,b);
 }
-// Sparse cloth, irregularly placed; one visible cluster should never read as a flag grid.
-const flags=[[-6.1,1.15,.81],[-29.7,5.5,.73],[-31.5,23.8,.83],[18.4,38.5,.94],
-  [-28.7,-18.5,.75],[31.3,-33.4,.88],[-7.4,35.6,.77]];
+const flags=[[-1.75,9.05,1.06],[6.45,17,.94],[-9,24,.9],[13,21,1.08],[-11,2,1],[-9,-10,.99],[6,-14,1.08]];
+for(let r=0;r<3;r++)for(let j=-12;j<15;j++)if(j>0||r===2&&j%3===0)flags.push([j*7.6+rand()*2,38+r*17-j*(1.8+r*.7),.83+rand()*.3]);
 // The original transparent four-view photograph is loaded as one lossless asset.
 // The rectangle for each view is centred on the waist, not the bounding box.
 const listenerSheet=new Image();
 listenerSheet.decoding='async';
 listenerSheet.fetchPriority='high';
-let shot=0,closeup=false,selectedView=1,handheld=null,seenAngle=null;
-const photoCenters=[224,679,1104,1542],photoScale=1.758/861;
-let gradedPortraits=[];
-const cap=(x)=>Math.max(0,Math.min(255,x));
-listenerSheet.onload=()=>{
-  gradedPortraits=photoCenters.map(center=>{
-    const c=surface(332,887);
-    c.drawImage(listenerSheet,center-166,0,332,887,0,0,332,887);
-    const pixels=c.getImageData(0,0,332,887),p=pixels.data;
-    for(let y=0;y<887;y++)for(let x=0;x<332;x++){
-      const i=4*(y*332+x),a=p[i+3];
-      if(!a)continue;
-      const r=p[i],g=p[i+1],b=p[i+2],l=.24*r+.65*g+.11*b;
-      const cloth=clamp((y-210)/105)*clamp((742-y)/130)*clamp((l-73)/81)*clamp(1-(max(r,g,b)-min(r,g,b))/49);
-      const lower=clamp((y-418)/278),rim=clamp(1-x/280)*clamp((y-53)/65)*clamp((405-y)/120)*clamp(1-a/255);
-      const room=clamp((l-14)/180),shadow=(1-room)*1.9;
-      // Warm edge and cool leaf bounce, restricted to the rendered view.
-      p[i]=cap(r+rim*5.2-cloth*(2+5*lower)+shadow);
-      p[i+1]=cap(g+rim*4+cloth*(3+5*lower)+shadow*1.8);
-      p[i+2]=cap(b+rim*1.5-cloth*(1+3*lower)+shadow*1.55);
-    }
-    c.putImageData(pixels,0,0);
-    return c.canvas;
-  });
-};
 listenerSheet.src='assets/headphones.png';
 $('savePhoto').href=listenerSheet.src;
+let shot=0,closeup=false,selectedView=1,handheld=null,seenAngle=null;
+const photoCenters=[224,679,1104,1542];
 function listener(x,y,k){
   if(!listenerSheet.complete||!listenerSheet.naturalWidth)return;
   const angle=Math.atan2(camera.x-personX,personZ-camera.z);
-  if(seenAngle===null||abs(Math.atan2(sin(angle-seenAngle),cos(angle-seenAngle)))>PI*.270){
+  if(seenAngle===null||abs(Math.atan2(sin(angle-seenAngle),cos(angle-seenAngle)))>PI*.268){
     const turn=round(angle/(PI*.5));
     seenAngle=turn*PI*.5;
     selectedView=(5-turn)%4;
   }
-  const scale=photoScale*k;
+  const scale=1.775*k/861;
   const left=x-166*scale,top=y-874*scale,w=332*scale,h=887*scale;
   if(left>W||left+w<0||top>H)return;
   ctx.save();
   ctx.imageSmoothingQuality='high';
-  const rim=clamp((cos(camera.yaw+1.41)-.22)*1.02);
-  ctx.shadowColor=rgb(249,248,204,.18*rim+.09*dusk);
-  ctx.shadowBlur=clamp(k*.014,.7,6.6);
-  ctx.shadowOffsetX=k*.0039*sin(camera.yaw+1.41);
-  ctx.shadowOffsetY=-k*.0048;
-  const far=clamp((1.1-k/F)*.036);
-  const fg=gradedPortraits[selectedView];
-  if(dusk>.001||far>.01){
-    ctx.filter='brightness('+(1-.105*dusk)+') contrast('+(1-.048*dusk-far)+') saturate('+(1-.10*dusk)+') sepia('+(.11*dusk)+')';
-  }
-  if(fg)ctx.drawImage(fg,left,top,w,h);
-  else ctx.drawImage(listenerSheet,photoCenters[selectedView]-166,0,332,887,left,top,w,h);
+  // Short daylight bloom on the sunlit hair and shoulder. No mesh deformations.
+  const light=clamp(.66+.27*cos(camera.yaw+.38));
+  ctx.shadowColor=rgb(255,249,202,.35*light+.26*dusk);
+  ctx.shadowBlur=clamp(k*.021,1,12);
+  ctx.shadowOffsetX=-k*.004;
+  ctx.shadowOffsetY=-k*.006;
+  if(dusk>0)ctx.filter='brightness('+(1-.15*dusk)+') sepia('+(.08*dusk)+')';
+  ctx.drawImage(listenerSheet,photoCenters[selectedView]-166,0,332,887,left,top,w,h);
   ctx.restore();
 }
 function sunlight(){
   // Airborne seeds only glint as they pass the light. They share the field camera.
   if(reduce)return;
   ctx.save();ctx.globalCompositeOperation='screen';
-  for(let j=0;j<24;j++){
+  for(let j=0;j<59;j++){
     const q=hash(18,j),x0=hash(j,8)*18-9,z=hash(j,23)*13-3;
     const t=clock*(.42+q*.21)+q*97;
     const x=((x0+clock*(.31+q*.32)+18)%18)-9;
@@ -235,7 +206,7 @@ function sunlight(){
     let v=pow(.5+.5*cos(t*3+q*18),2);
     if(v<.22)continue;
     let r=clamp(.0033*p[3],.44,4.7);
-    ctx.fillStyle=rgb(255,249,198,v*(r>2?.14:.29)*clamp((cos(camera.yaw+1.36)-.16)*1.3));
+    ctx.fillStyle=rgb(255,249,198,v*(r>2?.22:.40)*clamp((cos(camera.yaw+.36)-.16)*1.3));
     ctx.beginPath();ctx.ellipse(p[0],p[1],r*1.31,r,-.6+sin(t),0,TAU);ctx.fill();
   }
   ctx.restore();
@@ -334,11 +305,11 @@ function canopy(){
 }
 function meanWave(x,z){return .44*sin(x*2.25+z*2.8)+.42*sin(3.16*x-1.57*z)}
 function lens(){
-  const a=-1.41-aza(), face=clamp((cos(a)-.18)/.69); const pos=.5+F/W*Math.tan(clamp(a,-1.10,1.10));
+  const a=-.395-aza(), face=clamp((cos(a)-.18)/.69); const pos=.5+F/W*Math.tan(clamp(a,-1.10,1.10));
   let haze=ctx.createLinearGradient(0,horizon-F*.072,0,horizon+F*.31);
   haze.addColorStop(0,'#ecffdf00');
-  haze.addColorStop(.18,tone([218,235,211],[246,213,162],dusk,.34));
-  haze.addColorStop(.285,tone([181,210,123],[234,209,139],dusk,.085));
+  haze.addColorStop(.18,tone([216,237,210],[252,213,141],dusk,.29));
+  haze.addColorStop(.285,tone([152,206,63],[252,208,94],dusk,.105));
   haze.addColorStop(1,'#c3d34800');
   ctx.fillStyle=haze;ctx.fillRect(0,0,W,H);
   const X=W*pos,Y=horizon-F*(.20-.112*dusk);
@@ -348,7 +319,7 @@ function lens(){
   if(dusk>0){
     // Golden-hour ambient light and a sun lost in the veil of the horizon.
     ctx.fillStyle=grad(ctx,horizon-F*.038,H,[[0,'#e0ac6720'],[.075,'#d4aa68'],[.45,'#9b823f'],[1,'#526052']]);
-    ctx.globalCompositeOperation='color';ctx.globalAlpha=.16*dusk;
+    ctx.globalCompositeOperation='color';ctx.globalAlpha=.20*dusk;
     ctx.fillRect(0,0,W,H);
     ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
     ctx.fillStyle=grad(ctx,horizon,H,[[0,'#a44b1000'],[.5,'#3f202045'],[1,'#1a352d47']]);
@@ -359,27 +330,23 @@ function lens(){
 function filmScene(){
   const base={...camera};
   if(shot>.0001){
-    // Arc around the body rather than translating the image across the camera.
-    const start=Math.atan2(base.x-personX,personZ-base.z);
-    const turn=Math.atan2(sin(-.15-start),cos(-.15-start));
-    const a=start+turn*shot;
-    const baseR=hypot(base.x-personX,base.z-personZ);
-    const r=baseR+((W<H?2.63:2.54)-baseR)*shot;
-    camera.x=personX+r*sin(a);
-    camera.z=personZ-r*cos(a);
-    const heading=-a-(W<H?.045:.093);
+    const az=Math.atan2(personX-base.x,personZ-base.z);
+    const r=(W<H?1.9:1.82)+.042*sin(clock*.38);
+    const heading=az-(W<H?.028:.142);
     camera.yaw+=Math.atan2(sin(heading-base.yaw),cos(heading-base.yaw))*shot;
-    camera.y+=(1.51-camera.y)*shot;
-    camera.pitch+=(-.140+.008*sin(clock*.29)-camera.pitch)*shot;
+    camera.x+=(personX-r*sin(az)-camera.x)*shot;
+    camera.z+=(personZ-r*cos(az)-camera.z)*shot;
+    camera.y+=(1.61-camera.y)*shot;
+    camera.pitch+=(-.26+.017*sin(clock*.29)-camera.pitch)*shot;
   }
-  const bob=reduce?0:.0032*sin(clock*.68)+.0011*sin(clock*1.79);
+  const bob=reduce?0:.0031*sin(clock*.7)+.0016*sin(clock*1.8);
   S=sin(camera.yaw+bob);C=cos(camera.yaw+bob);
   const ratio=W/H,portrait=ratio<.86;
-  roll=clamp((.019+.68*bob+(movie?.019*sin(movieTime*.21-.9):0))*(1-.58*shot)*cos(camera.yaw)*(.55+.45*clamp((eye-1.54)/1.17))*(1-1.31*dusk),-.12,.12);
+  roll=clamp((.024+.46*bob)*(1-.58*shot)*cos(camera.yaw)*(.55+.45*clamp((eye-1.54)/1.17))*(1-1.31*dusk),-.12,.12);
   const limit=.182/max(ratio,1/ratio);roll=clamp(roll,-limit,limit);
-  crop=cos(roll)+abs(sin(roll))*max(ratio,1/ratio)+.018;
+  crop=cos(roll)+abs(sin(roll))*max(ratio,1/ratio)+.004;
   field.style.transform='rotate('+roll+'rad) scale('+crop+')';
-  horizon=H*clamp(.5+camera.pitch+.016*dusk+.012*portrait+bob,.089,.83);
+  horizon=H*clamp(.5+camera.pitch+.027*dusk+.026*portrait+bob,.089,.83);
   F=min(1.20*H,max(.562*W,.923*H))/crop;
   camera.y-=(clamp(eye-1.55,0,1.17)*(1-shot)+.275*shot)*dusk;
   handheld={...camera};

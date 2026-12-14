@@ -5,86 +5,115 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#bbe1eb">
   <meta name="description" content="二〇〇一年，八月。风穿过青田，远处有蝉鸣。">
-  <title>青田</title>
+  <title>八月的风 · 2001</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Crect width='48' height='48' rx='8' fill='%23eaf2d5'/%3E%3Ccircle cx='31' cy='15' r='8' fill='%23e9b361'/%3E%3Cpath d='M13 41Q18 15 37 7M17 30Q5 21 8 14Q17 20 17 30M17 30Q27 20 39 23Q30 28 17 30' fill='%2336513d' stroke='%2336513d' stroke-width='2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="style.css">
   <link rel="preload" href="assets/headphones.png" as="image">
 </head>
 <body class="film">
-<main aria-label="青田场景">
+<main>
   <canvas id="field" aria-label="夏日稻田。拖动环顾，轻点起风，WASD 或方向键行走，按问号查看操作。"></canvas>
   <div class="veil" id="sunset" aria-hidden="true"></div>
   <div class="veil" id="gold" aria-hidden="true"></div>
   <div id="grain" aria-hidden="true"></div>
 
-  <button id="reveal" type="button" aria-label="显示操作" aria-controls="ui" aria-expanded="false">
-    <svg class="more" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1.45"/><circle cx="12" cy="12" r="1.45"/><circle cx="19" cy="12" r="1.45"/></svg>
-  </button>
-  <div id="ui" inert>
-    <div class="dock" role="group" aria-label="漫游操作">
-      <button id="sound" type="button" aria-pressed="false" aria-keyshortcuts="M" aria-label="蝉鸣与风声" title="蝉鸣与风声 (M)">
-        <svg class="waves" viewBox="0 0 26 24" aria-hidden="true"><path d="M3 9v6"/><path d="M8 5v14"/><path d="M13 2v20"/><path d="M18 6v12"/><path d="M23 9v6"/></svg><span>蝉鸣</span>
+  <div id="ui">
+    <header class="row">
+      <div class="signature">
+        <svg class="stem" viewBox="0 0 36 50" aria-hidden="true">
+          <path d="M5 48Q14 3 31 5M11 27Q18 17 33 16Q20 19 11 27M9 33Q7 23 2 19Q5 28 9 33M6 44Q12 32 26 30Q16 31 6 44"/>
+          <g fill="currentColor" stroke="none">
+            <ellipse cx="15.8" cy="13.4" rx="1.1" ry="3.9" transform="rotate(-6 15.8 13.4)"/>
+            <ellipse cx="20" cy="8.4" rx="1.15" ry="3.8" transform="rotate(12 20 8.4)"/>
+            <ellipse cx="24.8" cy="4.7" rx="1.17" ry="3.35" transform="rotate(32 24.8 4.7)"/>
+            <ellipse cx="32.1" cy="6.2" rx="3.7" ry="1.25" transform="rotate(21 32.1 6.2)"/>
+            <ellipse cx="27.6" cy="8.1" rx="3.24" ry="1.14" transform="rotate(42 27.6 8.1)"/>
+            <ellipse cx="22.8" cy="10" rx="1.2" ry="3.4" transform="rotate(-26 22.8 10)"/>
+          </g>
+        </svg>
+        <div><h1>八月的风</h1><p lang="en">AUGUST <i>·</i> 2001</p></div>
+      </div>
+      <div class="actions" role="group" aria-label="声音与显示">
+        <button id="sound" aria-pressed="false" aria-keyshortcuts="M" aria-label="蝉鸣与风声" title="打开蝉鸣与风声 (M)">
+          <svg class="waves" viewBox="0 0 26 24" aria-hidden="true"><path d="M3 9v6"/><path d="M8 5v14"/><path d="M13 2v20"/><path d="M18 6v12"/><path d="M23 9v6"/></svg>
+          <span>蝉鸣</span>
+        </button>
+        <button id="full" aria-keyshortcuts="F" title="全屏 (F)" aria-label="全屏">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg>
+        </button>
+        <button id="help" aria-keyshortcuts="?" aria-haspopup="dialog" aria-controls="guide" aria-label="漫游指南" title="漫游指南 (?)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M9.35 9a2.69 2.69 0 1 1 4.03 2.3c-.85.54-1.38.98-1.38 2.27M12 16.55h.01" stroke-width="1.75"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <footer class="row">
+      <button id="light" title="切换到傍晚 (T)" aria-keyshortcuts="T" aria-label="切换到傍晚">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.8"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2 2m11.6 11.6 2 2m0-15.6-2 2M6.2 17.8l-2 2"/></svg>
+        <span>14:30</span><small>午后</small>
       </button>
-      <button id="light" type="button" aria-keyshortcuts="T" aria-label="切换到傍晚" title="切换到傍晚 (T)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.8"/><path d="M12 1v3m0 16v3M1 12h3m16 0h3M4.2 4.2l2 2m11.6 11.6 2 2m0-15.6-2 2M6.2 17.8l-2 2"/></svg><span>14:30</span><small>午后</small>
-      </button>
-      <button id="focus" type="button" aria-pressed="false" aria-keyshortcuts="C" aria-label="切换人物近景" title="切换人物近景 (C)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m0 6v5h5m6 0h5v-5m0-6V4h-5"/><circle cx="12" cy="12" r="3.75"/></svg><span>近景</span>
-      </button>
-      <button id="walk" type="button" aria-pressed="false" aria-keyshortcuts="Space" aria-label="自动漫步" title="自动漫步 (空格)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13" cy="4.3" r="1.75"/><path d="m6.8 11 3.9-3.1 4.6 1.6 2.1 2.7m-6.7-4.3-1.4 6.2 3.7 2.4.9 4.6m-4.6-7L7 19.9"/></svg><span>漫步</span>
-      </button>
-      <button id="cinema" type="button" data-act="cinema" aria-pressed="false" aria-keyshortcuts="P" aria-label="电影运镜" title="电影运镜 (P)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2.5"/><path d="m16 10 5.1-3.2c.4-.25.9 0 .9.5v9.4c0 .5-.5.75-.9.5L16 14Z"/></svg><span>运镜</span>
-      </button>
-      <button id="help" type="button" aria-keyshortcuts="?" aria-haspopup="dialog" aria-controls="guide" aria-label="漫游指南" title="漫游指南 (?)">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.2"/><path d="M9.35 9a2.69 2.69 0 1 1 4.03 2.3c-.85.54-1.38.98-1.38 2.27M12 16.55h.01" stroke-width="1.75"/></svg>
-      </button>
-    </div>
-    <div id="pad" role="group" aria-label="按住方向键行走">
-      <button type="button" data-move="forward" aria-label="向前走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
-      <button type="button" data-move="left" aria-label="向左走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
-      <button type="button" data-move="right" aria-label="向右走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
-      <button type="button" data-move="back" aria-label="向后走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
+      <div class="moves" role="group" aria-label="镜头与漫游">
+        <button id="focus" aria-pressed="false" aria-keyshortcuts="C" title="看近景 (C)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4H4v5m0 6v5h5m6 0h5v-5m0-6V4h-5"/><circle cx="12" cy="12" r="3.75"/></svg>
+          <span>近景</span>
+        </button>
+        <button id="walk" aria-pressed="false" aria-keyshortcuts="Space" title="自动漫步 (空格)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.2 4.9a.72.72 0 0 1 1.12-.6l11 7.1a.73.73 0 0 1 0 1.2l-11 7.1a.72.72 0 0 1-1.12-.6Z" fill="currentColor" stroke="none"/></svg>
+          <span>漫步</span>
+        </button>
+        <button id="cinema" data-act="cinema" aria-pressed="false" aria-keyshortcuts="P" title="电影运镜 (P)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="5" width="14" height="14" rx="2.5"/><path d="m16 10 5.1-3.2c.4-.25.9 0 .9.5v9.4c0 .5-.5.75-.9.5L16 14Z"/></svg>
+          <span>运镜</span>
+        </button>
+      </div>
+    </footer>
+    <div id="pad" role="group" aria-label="按住方向行走">
+      <button data-move="forward" aria-label="向前走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 15 6-6 6 6"/></svg></button>
+      <button data-move="left" aria-label="向左走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg></button>
+      <button data-move="right" aria-label="向右走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+      <button data-move="back" aria-label="向后走"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
     </div>
   </div>
 
-  <div id="tip" hidden></div>
-  <button id="wake" type="button" tabindex="-1" aria-label="退出纯画面模式">
+  <div id="tip" aria-hidden="true">
+    <span class="desktop">拖动环顾</span><i class="desktop"></i>
+    <span class="desktop"><kbd>WASD</kbd> 行走</span><i class="desktop"></i>
+    <span class="desktop">点击起风</span>
+    <span class="touch">滑动环顾　·　轻触起风</span>
+  </div>
+  <button id="wake" tabindex="-1" title="显示界面 (H)" aria-label="显示界面">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M2 12q10-15 20 0-10 15-20 0Z"/></svg>
   </button>
   <div id="stick" aria-hidden="true"><b></b></div>
-  <div id="toast" class="sr-only" role="status" aria-live="polite"></div>
-
+  <div id="toast" role="status" aria-live="polite"></div>
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog">
-      <h1 id="guideTitle">漫游指南</h1>
+      <h2 id="guideTitle">漫游指南</h2>
       <button aria-label="关闭" autofocus><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6"/></svg></button>
     </form>
     <dl>
       <div><dt>环顾四周</dt><dd>拖动画面</dd></div>
       <div><dt>吹起一阵风</dt><dd>轻点稻田</dd></div>
       <div class="desktop"><dt>行走</dt><dd><kbd>WASD</kbd> 或方向键</dd></div>
-      <div class="touch"><dt>行走</dt><dd class="modern">左下方向键，或在左下按住滑动</dd><dd class="old">在左下方按住滑动</dd></div>
+      <div class="touch"><dt>行走</dt><dd class="modern">按住左下角方向键</dd><dd class="old">在左下方按住滑动</dd></div>
       <div class="desktop"><dt>自动漫步</dt><dd><kbd>空格</kbd></dd></div>
       <div class="desktop filmOnly"><dt>近景与远景</dt><dd><kbd>C</kbd></dd></div>
-      <div class="desktop modern"><dt>电影运镜</dt><dd><kbd>P</kbd></dd></div>
-      <div class="desktop"><dt>午后与傍晚</dt><dd><kbd>T</kbd></dd></div>
+      <div class="modern"><dt>电影运镜</dt><dd><kbd class="desktop">P</kbd><span class="touch">轻点右下角「运镜」</span></dd></div>
+      <div><dt>午后与傍晚</dt><dd><kbd class="desktop">T</kbd><span class="touch">轻点时钟</span></dd></div>
       <div class="desktop"><dt>蝉鸣与风声</dt><dd><kbd>M</kbd></dd></div>
-      <div class="desktop"><dt>纯画面模式</dt><dd><kbd>H</kbd></dd></div>
-      <div class="touch modern"><dt>退出纯画面</dt><dd>轻点画面</dd></div>
+      <div class="desktop"><dt>全屏</dt><dd><kbd>F</kbd></dd></div>
     </dl>
     <div class="choices">
-      <button id="place" type="button" title="切换场景 (V)" aria-keyshortcuts="V">切换到田埂</button>
-      <button id="back" type="button" title="回到起点 (R)" aria-keyshortcuts="R">回到起点</button>
-      <button id="full" type="button" title="全屏 (F)" aria-label="全屏" aria-keyshortcuts="F"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></svg></button>
-      <button id="hide" type="button" title="纯画面 (H)" aria-keyshortcuts="H">纯画面</button>
+      <button id="place" title="切换场景 (V)" aria-keyshortcuts="V">切换到田埂</button>
+      <button id="back" title="回到起点 (R)" aria-keyshortcuts="R">回到起点</button>
+      <button id="hide" title="隐藏界面 (H)" aria-keyshortcuts="H">隐藏界面</button>
     </div>
+    <p class="restore desktop">按 H 显示或隐藏界面，按 R 回到起点。</p>
+    <p class="restore touch modern">隐藏界面后，轻点画面即可恢复。</p>
     <a id="savePhoto" href="assets/headphones.png" download="八月的风-人物原图.png">保存人物原图 · PNG</a>
   </dialog>
   <noscript>请启用 JavaScript 观看《八月的风》。</noscript>
 </main>
-<script src="js/hud.js"></script>
 <script src="js/audio.js"></script>
 <script type="module" src="js/main3d.js"></script>
 </body>

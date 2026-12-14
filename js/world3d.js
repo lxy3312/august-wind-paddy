@@ -25,21 +25,20 @@ float pulse(vec2 p) {
   }
   return min(g,1.3);
 }
-// A loose front rolls across the crop. Its envelope comes from a second,
-// slower field: the paddy breathes and rests instead of doing a constant wave.
+// Broad, one-directional swells interrupted by the gust front and fast ripples.
+// The noise texture is periodic; sampling the field at three scales masks repeats.
 vec3 wind(vec2 p) {
-  vec2 adv=p-flow*(time*1.31);
-  vec2 n=texture2D(weather,(p*vec2(.263,.188)-flow*time*.128)/256.).rg-.5;
-  vec2 gust=texture2D(weather,(adv*vec2(.518,.467)+n*1.03)/256.).ba-.5;
-  float front=.32+.86*smoothstep(-.315,.293,n.y);
-  float phase=dot(adv,vec2(.928,.711))+n.x*2.42+gust.x*.87;
-  float swell=.68*sin(phase)+.11*sin(phase*2.38+p.y*.59+time*.22)+.25*gust.y+.21*n.x;
-  return vec3(swell*front,n.y+.67*gust.x,pulse(p));
+  vec2 adv = p-flow*(time*1.69);
+  vec2 n = texture2D(weather,(p*vec2(.37,.22)-flow*time*.19)/256.).rg-.5;
+  vec2 gust = texture2D(weather,(adv*vec2(.71,.46)+n*1.4)/256.).ba-.5;
+  float phase = dot(adv,vec2(1.43,.83))+n.x*2.2+gust.x*1.26;
+  float wave = .58*sin(phase)+.27*sin(phase*2.09+p.y*.64+time*.26)+.35*gust.y+.2*n.x;
+  return vec3(wave,n.y+.74*gust.x,pulse(p));
 }
 float track(vec2 p){
   return abs(p.x-7.2-.085*sin(p.y*.32)-.045*sin(p.y*.71));
 }
-vec3 hazeColor() {return mix(vec3(.871,.942,.894),vec3(.818,.787,.711),evening);}
+vec3 hazeColor() {return mix(vec3(.82,.887,.815),vec3(.978,.774,.591),evening);}
 `;
 
 const finish = `
@@ -83,30 +82,25 @@ function backdrop(add, u) {
       vec3 ray=normalize(dir);
       float y=asin(clamp(ray.y,-1.,1.));
       float az=atan(ray.x,-ray.z);
-      float h=.070+y*1.435;
+      float h=0.1225+y*1.164;
       float drift=smoothstep(.05,.32,y)*(.018*sin(time*.014)+.005*sin(time*.025));
-      vec2 sampleAt=vec2(.542+az/3.14159265-drift,h);
+      vec2 sampleAt=vec2(.405+az/3.14159265-drift,h);
       vec3 c=texture2D(plate,sampleAt).rgb;
       vec3 upper=mix(vec3(.91,.956,.984), vec3(.339,.67,.855),smoothstep(-.19,.85,y));
       float blend=smoothstep(.68,1.05,y);
       c=mix(upper,c,(1.-blend)*plateReady);
-      float landscape=1.-smoothstep(.0,.049,y);
-      vec3 sunDir=normalize(vec3(-.54,mix(.45,.095,evening),-.83));
-      float r=length(ray-sunDir);
-      float luma=dot(c,vec3(.24,.60,.16));
-      float m=exp(-abs(y+.008)*7.9);
-      // Low cloud is just texture in the exposure; no hard-edged sun in daytime.
-      vec3 lightDay=c+vec3(-.012,.009,.018)*smoothstep(.02,.32,y);
-      lightDay=mix(lightDay,vec3(.985,.996,.965),m*.311+.168*exp(-r*r*3.04));
-      float west=exp(-r*r*2.12);
-      vec3 atHorizon=mix(vec3(.807,.812,.838),vec3(1.,.864,.699),west);
-      vec3 dusk=mix(atHorizon,vec3(.422,.543,.653),smoothstep(-.012,.53,y));
-      dusk=dusk+(luma-mix(.946,.798,smoothstep(.01,.59,y)))*vec3(.78,.75,.66);
-      dusk*=1.-landscape*.067;
-      c=mix(lightDay,dusk,evening);
-      float glare=.086*exp(-r*r*9.2)+.115*exp(-r*r*48.)+.22*exp(-r*r*256.);
-      c+=mix(vec3(1.,.97,.85),vec3(1.,.68,.427),evening)*glare;
-      c+=vec3(1.,.91,.75)*exp(-r*r*3350.)*.205*evening;
+      float landscape = 1.-smoothstep(.0,.042,y);
+      float luma = dot(c,vec3(.24,.60,.16));
+      vec3 sunDir=normalize(vec3(-.54,mix(.46,.116,evening),-.83));
+      float r = length(ray-sunDir);
+      vec3 tint=mix(vec3(1.,.786,.572),vec3(.353,.437,.626),smoothstep(-.105,.47,y));
+      vec3 dusk=tint+(luma-mix(.929,.728,smoothstep(.02,.55,y)))*vec3(.95,.8,.8);
+      dusk+=vec3(.115,.019,-.032)*exp(-r*2.5);
+      dusk*=1.-landscape*.07;
+      c=mix(c,dusk,evening);
+      c+=mix(vec3(1.,.97,.79),vec3(1.,.62,.235),evening)*
+           (.16*exp(-r*r*4.)+.29*exp(-r*r*57.)+.72*exp(-r*r*1200.));
+      c+=vec3(1.,.92,.8)*(1.-smoothstep(.012,.018,r))*.76;
       `+finish+`}`
   });
   const sky=new THREE.Mesh(new THREE.SphereGeometry(1,36,18),material);
@@ -136,7 +130,7 @@ function ground(add,u) {
       vec3 w=wind(xz);
       float fleck=texture2D(weather,xz*.079).g-.5;
       float plotLight=texture2D(weather,xz*.00068).a-.5;
-      float lum=clamp(.605+.114*w.x+.064*w.y+.102*fleck+.24*plotLight+.22*w.z,0.,1.);
+      float lum=clamp(.61+.185*w.x+.098*w.y+.16*fleck+.24*plotLight+.22*w.z,0.,1.);
       vec3 shadow=mix(vec3(.084,.23,.115),vec3(.154,.189,.131),evening);
       vec3 c=mix(shadow,mix(vec3(.56,.756,.209),vec3(.761,.606,.213),evening),lum);
       c*=.36+.64*smoothstep(1.85,15.,d);
@@ -151,15 +145,14 @@ function ground(add,u) {
         dirt=mix(dirt,vec3(.397,.489,.217)+grain*.1,smoothstep(.43,.651,verge));
         c=mix(c,dirt,(1.-smoothstep(.59,.85,verge))*footpath);
       }
-      vec3 base=mix(vec3(.333,.587,.225),vec3(.391,.484,.254),evening);
-      vec3 rim=base+vec3(.062,.054,.038)*(w.x+w.y*.38+fleck*.59+plotLight*.7);
+      vec3 base=mix(vec3(.378,.592,.194),vec3(.539,.485,.209),evening);
+      vec3 rim=base+vec3(.096,.083,.042)*(w.x+w.y*.38+fleck*.78+plotLight*.71);
       float pathMask=1.-footpath*(1.-smoothstep(.56,.98,track(xz)));
       c=mix(c,rim,.96*smoothstep(7.,23.,d)*pathMask);
-      float aerial=.22*smoothstep(5.,22.,d)+.66*(1.-exp(-max(0.,d-19.)*.0106));
-      c=mix(c,hazeColor(),aerial);
+      c=mix(c,hazeColor(),.18*smoothstep(5.,24.,d)+.45*smoothstep(24.,136.,d));
       `+finish+`}`
   });
-  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(420,420,128,128),mat);
+  const mesh=new THREE.Mesh(new THREE.PlaneGeometry(420,420,210,210),mat);
   mesh.frustumCulled=false;
   mesh.renderOrder=-30;
   add(mesh);
@@ -177,21 +170,14 @@ function riceMap() {
     ctx.save();ctx.translate(i*W,0);
     ctx.beginPath();ctx.rect(3,0,W-6,H);ctx.clip();
     for(let j=0;j<71;j++){
-      const x=127+(r()-.5)*59, side=r()>(i%2?.39:.57)?1:-1;
-      const lean=side*(9+Math.pow(r(),1.49)*(i%2?102:87));
-      const dy=Math.pow(r(),1.37)*141;
-      const y=6+dy+Math.abs(lean)*(.25+.17*r());
-      const ax=x+lean*.06,cx=x+lean*(.33+.27*r());
-      const cy=y+(r()-.5)*104+43-Math.abs(lean)*.61;
-      const tx=x+lean, tw=1.12+r()*3.39;
-      const light=(r()*.65+.35);
-      const body=ctx.createLinearGradient(tx,y,x,H);
-      body.addColorStop(0,'rgb('+Math.floor(190+65*light)+','+Math.floor(204+49*light)+',224)');
-      body.addColorStop(.19,'rgb('+Math.floor(96+123*light)+','+Math.floor(117+112*light)+',203)');
-      body.addColorStop(1,'rgb('+Math.floor(26+66*light)+','+Math.floor(49+100*light)+',154)');
-      ctx.fillStyle=body;
-      ctx.beginPath();ctx.moveTo(x-1,H);ctx.bezierCurveTo(ax-tw,H*.621,cx-tw,cy,tx,y);
-      ctx.bezierCurveTo(cx+tw,cy,ax+tw,H*.621,x+1,H);ctx.fill();
+      const x=127+(r()-.5)*57, side=r()>.5?1:-1, lean=side*(11+r()*88);
+      const dy=r()*127, y=11+dy+Math.abs(lean)*.34;
+      const cx=x+lean*(.24+.18*r()),cy=y+(r()-.5)*109+62-Math.abs(lean)*.74;
+      const tx=x+lean, tw=1.81+r()*2.62;
+      const value=Math.round(54+190*r());
+      ctx.fillStyle='rgb('+value+','+value+','+value+')';
+      ctx.beginPath();ctx.moveTo(x-1,H);ctx.quadraticCurveTo(cx-tw,cy,tx,y);
+      ctx.quadraticCurveTo(cx+tw,cy,x+1,H);ctx.fill();
       if(j%3===0){
         ctx.lineWidth=.61;ctx.strokeStyle='rgba(255,255,248,.62)';
         ctx.beginPath();ctx.moveTo(x,H);ctx.quadraticCurveTo(cx,cy,tx,y);ctx.stroke();
@@ -218,34 +204,30 @@ function tuft(stems) {
   const random=generator(86);
   const geometry=new THREE.InstancedBufferGeometry();
   const xyz=[], uv=[],tri=[], vein=[];
-  const slices=stems?10:3, cols=stems?3:2;
-  for(let i=0;i<(stems?8:1);i++){
-    const root=i*(slices+1)*cols;
-    const a=i*2.399+random()*.83;
-    const bend=.044+Math.pow(random(),1.47)*.233;
-    const h=.68+random()*.368-bend*.21;
-    const w=.0045+random()*.0074, crisp=random(), turn=(random()-.49)*1.42;
+  const segments=stems?6:3;
+  for(let i=0;i<(stems?10:1);i++){
+    const root=i*(segments+1)*2;
+    const a=i*2.399+random()*.6,bend=.054+random()*.234;
+    const h=.89+random()*.21-bend*.31;
+    const w=.0041+random()*.0047, crisp=random();
     const sx=Math.sin(a),sz=Math.cos(a);
-    for(let j=0;j<=slices;j++) {
-      const t=j/slices;
-      for(let q=0;q<cols;q++){
-        const edge=2*q/(cols-1)-1;
+    for(let j=0;j<=segments;j++) {
+      const t=j/segments;
+      for(const edge of [-1,1]){
         if(stems){
-          const twist=a+turn*t*t+(crisp-.5)*.34*Math.sin(3.6*t);
-          const bow=.016+bend*Math.pow(t,1.59);
-          const width=w*edge*Math.pow(Math.sin(t*2.83+.31),.77)*(1.-Math.pow(t,2.4));
-          const rib=(1.-Math.abs(edge))*.0039*Math.sin(3.14*t);
-          const fold=.41*width*Math.sin(twist-a)+rib;
-          xyz.push(sx*bow+Math.cos(twist)*width+sx*fold,
-            h*(t+.61*t*(1.-t))-(.053+bow*.48)*Math.pow(t,4.19)+fold,
-            sz*bow-Math.sin(twist)*width+sz*fold);
-        }else xyz.push(edge*.5,t,0);
+          const radius=.024+bend*t*t, width=w*edge*(1.-Math.pow(t,2.85));
+          xyz.push(sx*radius+sz*width,
+            h*(t+.52*t*(1.-t))-(.058+radius*.22)*Math.pow(t,4.),
+            sz*radius-sx*width);
+        }else{
+          xyz.push(edge*.5,t,0);
+        }
         uv.push(.5+.5*edge,t);
         vein.push(crisp);
       }
-      if(j<slices)for(let q=0;q<cols-1;q++){
-        const k=root+j*cols+q;
-        tri.push(k,k+1,k+cols,k+cols,k+1,k+cols+1);
+      if(j<segments){
+        const k=root+j*2;
+        tri.push(k,k+1,k+2,k+2,k+1,k+3);
       }
     }
   }
@@ -292,11 +274,10 @@ function paddy(add,u,step,inner,outer,stems=false){
       if(visibility<.04 || path<.062) {gl_Position=vec4(2.,2.,2.,1.);return;}
       vec3 w=wind(root);
       float az=cell.z*6.28318;
-      vec2 tilt=flow*(.087+.144*w.x+.315*w.z)+vec2(.059,-.084)*w.y;
-      float flutter=sin(time*4.41+az*37.+w.x)*.013;
+      vec2 tilt = flow*(.108+.125*w.x+.315*w.z)+vec2(.045,-.059)*w.y;
+      float flutter=sin(time*5.64+az*37.+w.x)*.016;
       float hue=cell.w-.5;
-      float localStand=.085*sin(root.x*.79+root.y*.63)+.063*sin(root.y*1.91-root.x*1.37);
-      float height=.939+hue*.241+.075*w.y+localStand-.42*dot(tilt,tilt);
+      float height=.94+hue*.177+.055*w.y-.41*dot(tilt,tilt);
       float mask=smoothstep(.095,.82,length(root));
       height*=.76+.24*mask;
       height*=path*(.63+.37*visibility);
@@ -304,14 +285,14 @@ function paddy(add,u,step,inner,outer,stems=false){
       float v=uv.y;
       #ifdef INDIVIDUAL
         vec2 lateral=mat2(cos(az),-sin(az),sin(az),cos(az))*position.xz;
-        lateral*=.84+.36*cell.w;
-        p=vec3(root.x+lateral.x,position.y*height*1.225,root.y+lateral.y);
+        lateral*=.87+.34*cell.w;
+        p=vec3(root.x+lateral.x,position.y*height*1.125,root.y+lateral.y);
         p.xz+=vec2(.62,-.44)*v*v*v*.021*sin(time*6.29+az*18.+tone*17.);
         vUv=uv;
       #else
         vec2 facing=normalize(cameraPosition.xz-root+vec2(1.e-4));
         vec2 across=vec2(facing.y,-facing.x);
-        float width=size.y*2.37*(.76+.49*cell.z);
+        float width=size.y*2.42*(.85+.45*cell.z);
         width*=mix(1.,min(1.,max(.26,edge-.18)/width*1.81),footpath);
         vec2 offset=across*position.x*width;
         p=vec3(root.x+offset.x,position.y*height,root.y+offset.y);
@@ -321,25 +302,25 @@ function paddy(add,u,step,inner,outer,stems=false){
       float rayDist=dot(root,vec2(.545,.838));
       float away=dot(root,vec2(.838,-.545));
       float shadow=(1.-smoothstep(.11,.42,abs(away)))*(1.-smoothstep(.57,1.53+evening*1.3,rayDist))*smoothstep(-.38,.07,rayDist);
-      float band=.21*w.x+.144*w.y+.185*hue+.23*w.z;
+      float band=.35*w.x+.15*w.y+.14*hue+.39*w.z;
       float glimmer=.5+.5*dot(normalize(cameraPosition.xz-root+vec2(.0001)),vec2(.545,.838));
-      float sun=clamp(.442+band+.069*glimmer-.18*shadow-.088*(1.-mask),0.,1.);
-      float high=smoothstep(.13,1.,v);
-      vec3 shade=mix(vec3(.115,.319,.223),vec3(.103,.222,.171),evening);
-      vec3 mid=mix(vec3(.188,.461,.238),vec3(.235,.375,.206),evening);
-      vec3 tip=mix(vec3(.637,.839,.376),vec3(.736,.691,.331),evening);
+      float sun=clamp(.48+band+.073*glimmer-.22*shadow-.13*(1.-mask),0.,1.);
+      float high=smoothstep(.22,.99,v);
+      vec3 shade=mix(vec3(.047,.189,.131),vec3(.087,.159,.139),evening);
+      vec3 mid=mix(vec3(.138,.398,.164),vec3(.223,.307,.171),evening);
+      vec3 tip=mix(vec3(.631,.841,.249),vec3(.837,.686,.257),evening);
       vec3 c=mix(shade,mix(mid,tip,sun),high);
-      // Pale transmitted light rather than a dark, extruded blade silhouette.
-      float softKey=glimmer*(.46+.54*high)*(.71+.29*w.x);
-      c+=vec3(.081,.077,.044)*softKey;
-      c+=vec3(.085,.072,.059)*smoothstep(.70,1.,v)*glimmer;
-      c+=vec3(.032,.032,-.016)*sin(az*5.+root.y*.37);
-      float veil=smoothstep(4.5,24.,d);
-      vec3 canopy=mix(vec3(.354,.614,.279),vec3(.435,.509,.271),evening);
-      c=mix(c,canopy+vec3(.055,.052,.032)*w.x,.73*veil);
-      float haze=.245*smoothstep(3.2,22.,d)+.32*(1.-exp(-max(0.,d-14.)*.031));
+      // A soft veil catches side light as the wind lays down the canopy.
+      c+=vec3(.034,.027,.021)*glimmer*(.35+.65*high)*(.5+.5*w.x);
+      c+=vec3(.094,.073,.04)*smoothstep(.68,1.,v)*glimmer;
+      c+=vec3(.067,.039,-.026)*sin(az*5.);
+      // Reduce the contrast of subpixel foliage before the ground takes over.
+      float veil=smoothstep(5.5,24.,d);
+      vec3 canopy=mix(vec3(.391,.618,.219),vec3(.554,.512,.244),evening);
+      c=mix(c,canopy+vec3(.09,.087,.042)*w.x,.77*veil);
+      float haze=.21*smoothstep(4.,25.,d)+.25*smoothstep(20.,66.,d);
       vColor=mix(c,hazeColor(),haze);
-      vDetail=vec3(tone,(.085+.258*high)*(1.-haze),d);
+      vDetail=vec3(tone,(.084+.245*high)*(1.-haze),d);
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
     }`,
     fragmentShader:`
@@ -350,18 +331,14 @@ function paddy(add,u,step,inner,outer,stems=false){
     void main(){
       float tint;
       #ifdef INDIVIDUAL
-        float edge=abs(vUv.x-.5);
-        float ridge=1.-smoothstep(.014,.082,edge);
-        float fold=.09*sin(vUv.y*7.+vDetail.x*9.)*(vUv.x-.5);
-        float glint=.12*smoothstep(.80,1.,vUv.y)*smoothstep(.54,1.,vDetail.x);
-        tint=(vDetail.x-.46)*.72+.109*ridge+fold+.080*(vUv.x-.5)+glint;
+        float ridge=1.-smoothstep(.028,.12,abs(vUv.x-.5));
+        tint=vDetail.x-.55+.21*ridge+.18*(vUv.x-.5);
       #else
         vec4 tuft=texture2D(rice,vUv);
-        // MSAA keeps the translucent fringes fine without stippled edges.
-        if(tuft.a<.267-.049*smoothstep(7.,27.,vDetail.z)) discard;
-        tint=(tuft.r*.71+tuft.g*.29)*.83-.461;
+        if(tuft.a<.333-.067*smoothstep(7.,27.,vDetail.z)) discard;
+        tint=tuft.r-.57;
       #endif
-      vec3 c=vColor+vec3(.89,.84,.49)*tint*vDetail.y;
+      vec3 c=vColor+vec3(1.12,.86,.39)*tint*vDetail.y;
       `+finish+`}`
   });
   const mesh=new THREE.Mesh(g,m);
@@ -387,7 +364,7 @@ function wires(add,u) {
   }
   let prev;
   for(let i=-3;i<=2;i++){
-    const x=149+i*183,z=-239+i*88,h=24.26+(i%2)*1.4;
+    const x=136+i*155,z=-193+i*79,h=24.65;
     const mast=(x0,y,w=0)=>[x+.471*x0+.882*w,y*h,z-.882*x0+.471*w];
     let section,ends=[];
     for(const [frac,r] of [[0,3],[.14,2.1],[.27,1.61],[.38,1.23],[.49,.9],[.575,.72],[.67,.61],[.76,.57],[.85,.47],[.915,.36],[1,.19]]){
@@ -400,7 +377,7 @@ function wires(add,u) {
       }
       section=corners;
     }
-    for(const [ratio,len] of [[.63,3.4],[.765,3.1],[.899,2.6]]){
+    for(const [ratio,len] of [[.575,3.95],[.745,3.47],[.89,3.28],[.982,1.24]]){
       for(const side of [-1,1]){
         const tip=mast(side*len,ratio);
         wire(tip,mast(0,ratio),.97);
@@ -411,7 +388,7 @@ function wires(add,u) {
         ends.push(pin);
       }
     }
-    if(prev)ends.forEach((a,k)=>cable(a,prev[k],k>=4?2.09:2.91,.286));
+    if(prev)ends.forEach((a,k)=>cable(a,prev[k],k>=6?2.22:2.88,.375));
     prev=ends;
   }
   prev=null;
@@ -421,15 +398,6 @@ function wires(add,u) {
     wire([x,7.9,z-1.18],[x,7.9,z+1.18],.88);
     const pins=[-1,0,1].map(j=>[x,8.06,z+j]);
     if(prev)pins.forEach((p,k)=>cable(p,prev[k],.92,.57));
-    prev=pins;
-  }
-  // The north-west plots have a modest wooden supply run, not another steel mast.
-  prev=null;
-  for (const [x,z,y] of [[-71,15,7.4],[-97,-7,7.7],[-127,-25,7.35],[-143,-52,7.45]]) {
-    wire([x,0,z],[x+.27,y,z],.86);
-    wire([x-.71,y-.58,z+.41],[x+1.14,y-.58,z-.39],.72);
-    const pins=[-.68,0,.68].map(dx=>[x+dx,y-.48,z-dx*.43]);
-    if(prev)pins.forEach((pin,k)=>cable(pin,prev[k],1.61,.32));
     prev=pins;
   }
   const geometry=new THREE.BufferGeometry();
@@ -449,7 +417,7 @@ function wires(add,u) {
       uniform float evening;
       void main(){
         vec3 c=mix(vec3(.31,.413,.43),vec3(.217,.245,.266),evening);
-        gl_FragColor=sRGBTransferEOTF(vec4(c,(.415+evening*.125)*fade));
+        gl_FragColor=sRGBTransferEOTF(vec4(c,(.465+evening*.115)*fade));
         #include <colorspace_fragment>
       }`
   });
@@ -461,12 +429,16 @@ function wires(add,u) {
 // different phases; the carrier remains pinned firmly to the stake.
 function kites(add,u) {
   const placements=[
-    // One nearby fold against the vacant sky, then only irregular field marks.
-    [-5.71,-7.17,1.68,.79], [10.39,-24.4,1.73,.72], [-17.4,-30.9,1.81,.78],
-    [-21,-3.44,1.65,.96], [-8,10.8,1.57,.76], [4.77,22.4,1.74,.91],
-    [20.4,16.1,1.64,.68], [25.4,-8.5,1.79,.75], [40.21,-33.1,1.77,.87],
-    [-11.6,44.5,1.59,.68], [30.8,30.1,1.63,.81], [-34.4,11.7,1.53,.79]
+    [-4.36,-3.96,1.93,.92], [10.68,-6.76,1.82,.78],[-11.78,-11.38,2.08,1.08],
+    [1.71,-14.54,1.86,.93], [10.84,-18.7,1.97,.89],[14.57,-2.89,1.81,1.0],
+    [-11.75,-.9,2,.84],[-5.79,11.2,2.16,.86],[3.91,12.63,1.87,1.04],
+    [11.5,4.8,2,.76],[19.9,18.71,2.08,1.05],[-14.37,23.7,1.89,.95]
   ];
+  const rand=generator(153);
+  for(let i=0;i<28;i++) {
+    const theta=rand()*Math.PI*2,d=26+rand()*32;
+    placements.push([Math.sin(theta)*d,Math.cos(theta)*d,1.74+rand()*.42,.72+rand()*.33]);
+  }
   const cloth=new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(1,1,21,5));
   cloth.setAttribute('stake',new THREE.InstancedBufferAttribute(new Float32Array(placements.flat()),4));
   cloth.instanceCount=placements.length;
@@ -479,33 +451,33 @@ function kites(add,u) {
       void main(){
         float u=uv.x,v=1.-uv.y;
         vec3 w=wind(stake.xy);
-        float breeze=.25*w.x+.15*w.y+.39*w.z;
+        float breeze=.18*w.x+.13*w.y+.4*w.z;
         float p=stake.x*2.741+stake.y;
-        float phase=8.7*u-(3.83+.85*w.x)*time+p+sin(1.67*time+p)*.72+v*.86;
+        float phase=10.3*u-6.7*time+p+sin(2.06*time+p)*.58+v*.7;
         float fold=sin(phase);
-        float hang=clamp(.61-breeze+.124*sin(1.1*time+p),.089,.89);
-        float tear=1.-smoothstep(.012,.078,abs(u-.696));
-        float hem=v*(.282-.111*u-.058*tear+.018*sin(34.1*u+p)*u);
-        float outY=u*(.036*fold+.024*sin(2.38*phase+p)*u+.016*cos(3.81*phase)+.038*sin(time*1.91+p));
-        vec3 pt=vec3(stake.x+.006*v,stake.z,stake.y);
-        pt.x+=stake.w*u*(.697-.475*hang+.064*sin(phase*.65));
-        pt.y+=stake.w*(outY-hang*u-hem-.07*u*u);
-        pt.z+=stake.w*u*(.209+.117*fold+.042*sin(1.69*phase));
-        brightness=.048+.129*pow(.5+.5*cos(phase),3.9)+.034*pow(.5+.5*sin(1.82*phase),6.2)+.044*(1.-v);
-        distanceFog=smoothstep(2.,55.,distance(cameraPosition,pt));
+        float hang=clamp(.37-breeze+.103*sin(1.7*time+p),.087,.62);
+        float tear=1.-smoothstep(.011,.071,abs(u-.724));
+        float hem=v*(.297-.108*u-.061*tear+.029*sin(35.2*u+p)*u);
+        float outY=u*(.033*fold+.026*sin(2.4*phase+p)*u+.014*cos(3.8*phase)+.053*sin(time*2.89+p));
+        vec3 pt=vec3(stake.x,stake.z,stake.y);
+        pt.x+=stake.w*u*(.736-.40*hang+.026*sin(phase*.62));
+        pt.y+=stake.w*(outY-hang*u-hem);
+        pt.z+=stake.w*u*(.255+.161*fold+.066*sin(1.8*phase));
+        brightness=.032+.088*pow(.5+.5*cos(phase),5.)+.043*pow(.5+.5*sin(1.82*phase),7.)+.036*(1.-v);
+        distanceFog=smoothstep(0.,72.,distance(cameraPosition,pt));
         gl_Position=projectionMatrix*viewMatrix*vec4(pt,1.);
       }`,
     fragmentShader:shared+`
       varying float brightness;
       varying float distanceFog;
       void main(){
-        vec3 c=mix(vec3(.049,.056,.057)+brightness*vec3(.85,.89,.87),hazeColor(),.825*distanceFog);
+        vec3 c=mix(vec3(.027,.037,.039)+brightness*vec3(.85,.88,.86),hazeColor(),.825*distanceFog);
         `+finish+`}`
   });
   const flags=new THREE.Mesh(cloth,fabric);
   flags.frustumCulled=false;
   add(flags);
-  const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.006,.011,1,5),new THREE.MeshBasicMaterial({color:0x746b50}),placements.length);
+  const poles=new THREE.InstancedMesh(new THREE.CylinderGeometry(.009,.013,1,5),new THREE.MeshBasicMaterial({color:0x4b492f}),placements.length);
   const matrix=new THREE.Matrix4();
   placements.forEach(([x,z,h],i)=>poles.setMatrixAt(i,matrix.makeScale(1,h,1).setPosition(x,h/2,z)));
   poles.instanceMatrix.needsUpdate=true;
@@ -524,11 +496,10 @@ export function createWorld(scene,quality=1) {
   const skyTexture=backdrop(add,u);
   const low=quality<.85;
   ground(add,u);wires(add,u);kites(add,u);
-  // More dimensional leaves, but a shorter near shell preserves the GPU budget.
-  paddy(add,u,low?.371:.326,0,low?3.15:4.02,true);
-  paddy(add,u,low?.323:.272,0,low?8.1:10.1);
-  paddy(add,u,low?.549:.474,low?6.72:8.11,low?19.:23.);
-  paddy(add,u,low?1.418:1.209,low?15.:17.7,47.);
+  paddy(add,u,low?.33:.271,0,low?3.91:4.88,true);
+  paddy(add,u,low?.313:.25,0,low?8.43:10.2);
+  paddy(add,u,low?.54:.421,low?6.32:7.75,low?20.:23.);
+  paddy(add,u,low?1.27:1.07,low?15.:17.3,51.);
   scene.add(group);
   let next=0;
   return {

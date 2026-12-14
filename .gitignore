@@ -1,8 +1,0 @@
-.DS_Store
-Thumbs.db
-node_modules/
-.env
-.env.*
-*.mp4
-*.mkv
-*.mov

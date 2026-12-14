@@ -13,6 +13,7 @@ function size(){
   W=field.width=round(w*scale);H=field.height=round(h*scale);
   F=max(W*.545,H*(W<H?.714:.89));
   personX=clamp(.688*w/h,.29,1.17);personZ=3.84;
+  flags[0][0]=-clamp(1.17*w/h,.7,2.4);
 }
 function message(text){
   clearTimeout(messageId);$('toast').textContent=text;$('toast').classList.add('on');
@@ -30,22 +31,19 @@ function toggleMovie(state=!movie){
 }
 function movieFrame(dt){
   movieTime+=dt;
-  const path=[[6.0,1.62,-3.55],[5.4,1.58,-3.85],[4.1,1.49,-3.65],[2.7,1.48,-3.2],[.9,1.54,-2.75],[-2.8,1.64,-4.65],[-6.8,1.71,-6.7]];
-  const t=clamp((movieTime-2.6)/42.4),u=t*t*(3-2*t)*(path.length-1),i=min(path.length-2,floor(u)),q=u-i;
+  const path=[[-3,1.67,-2.8],[-2.9,1.63,.2],[-1.5,1.57,2.1],[-2.1,1.51,3.8],[-2.4,1.59,5.2],[-4.6,1.72,7.6],[-7.6,1.83,10.8]];
+  const t=clamp((movieTime-2)/47),u=t*t*(3-2*t)*(path.length-1),i=min(path.length-2,floor(u)),q=u-i;
   const get=(k,j)=>path[min(path.length-1,max(0,i+k))][j];
   const pos=[0,1,2].map(j=>.5*((2*get(0,j))+(-get(-1,j)+get(1,j))*q+(2*get(-1,j)-5*get(0,j)+4*get(1,j)-get(2,j))*q*q+(-get(-1,j)+3*get(0,j)-3*get(1,j)+get(2,j))*q*q*q));
-  const a=clamp((movieTime-2.15)/4.05),f=a*a*(3-2*a);
+  const a=clamp(movieTime/4.2),f=a*a*(3-2*a);
   camera.x=movieStart.x+(personX+pos[0]-movieStart.x)*f;
   camera.z=movieStart.z+(personZ+pos[2]-movieStart.z)*f;
   eye=movieStart.y+(pos[1]-movieStart.y)*f;
-  const slip=clamp((movieTime-32)/13);
-  const lapse=slip*slip*(3-2*slip);
-  const bias=(W<H?.065:.122)-lapse*(W<H?.175:.315);
-  const raw=Math.atan2(personX-camera.x,personZ-camera.z)-bias;
+  const raw=Math.atan2(personX-camera.x,personZ-camera.z)-(W<H?.07:.125);
   const yaw=movieStart.yaw+Math.atan2(sin(raw-movieStart.yaw),cos(raw-movieStart.yaw))*f;
   camera.yaw+=Math.atan2(sin(yaw-camera.yaw),cos(yaw-camera.yaw))*min(1,dt*3.6);
-  camera.pitch=movieStart.pitch+(-.113-.077*sin(PI*t)**2-movieStart.pitch)*f;
-  if(movieTime>=50)toggleMovie(false);
+  camera.pitch=movieStart.pitch+(-.12-movieStart.pitch)*f;
+  if(movieTime>=49)toggleMovie(false);
 }
 $('cinema') && ($('cinema').onclick=()=>toggleMovie());
 function toggleWalk(state=!auto){
@@ -110,12 +108,9 @@ function closeShot(state=!closeup){
 $('focus').onclick=()=>closeShot();
 function startFrame(){
   closeShot(false);shot=0;seenAngle=null;handheld=null;
-  eye=cinema?1.66:1.58;
+  eye=cinema?1.82:1.58;
   walkHeight=false;follow=false;
-  if(cinema){
-    const a=1.055,r=W<H?7.45:7.26;
-    Object.assign(camera,{x:personX+r*sin(a),y:eye,z:personZ-r*cos(a),yaw:-a-(W<H?.052:.130),pitch:W<H?-.053:-.067});
-  }
+  if(cinema)Object.assign(camera,{x:0,y:eye,z:-.42,yaw:0,pitch:W<H?-.111:-.123});
   else Object.assign(camera,{x:-.42,z:0,y:1.58,yaw:initialYaw(),pitch:.061});
 }
 function reset(){
@@ -286,8 +281,6 @@ function frame(ms){
     document.body.dataset.grade=dusk>.97?'evening':dusk<.03?'day':'transition';
     if(mirroredSky)document.body.dataset.sky='plate';
     document.body.dataset.mode=movie?'cinema':auto?'walk':closeup?'close':'free';
-    const stage=movie?(movieTime<2.6?'hold':movieTime<19?'approach':movieTime<36?'side':'release'):'still';
-    if(document.body.dataset.stage!==stage)document.body.dataset.stage=stage;
     if(!hidden&&!guide.open&&!keys.size&&!pointer&&!joystick&&ms-idleAt>4700&&!$('ui').querySelector(':focus-visible'))document.body.classList.add('idle');
   }
   requestAnimationFrame(frame);

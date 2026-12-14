@@ -39,7 +39,7 @@ function start(){
   const save=$('savePhoto');
   if(save)save.href=bundled?.portrait||'assets/headphones.png';
   body.dataset.engine='webgl';
-  const state={x:6.60,y:1.57,z:4.20,yaw:0,pitch:0,fov:46};
+  const state={x:-2.50,y:1.53,z:5.80,yaw:0,pitch:0,fov:43};
   const free={...state};
   const keys=new Set(),touchKeys=new Map();
   const moveAliases={arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'};
@@ -54,32 +54,28 @@ function start(){
 
   function defaultShot(){
     const mobile=aspect<.84;
-    return point(mobile?5.86:6.60,mobile?1.55:1.57,mobile?4.03:4.20,mobile?-.18:-.53,mobile?1.18:1.12,mobile?.35:.84,mobile?49:44);
+    return point(mobile?-1.62:-2.50,mobile?1.51:1.53,mobile?5.25:5.80,mobile?-.28:-1.43,mobile?.99:.93,.04,mobile?52:43);
   }
   function point(x,y,z,tx,ty,tz,fov){
     return {x,y,z,yaw:Math.atan2(tx-x,z-tz),pitch:Math.atan2(ty-y,Math.hypot(tx-x,tz-z)),fov};
   }
   function closeShot(){
-    return point(-.60,1.50,2.55,aspect<.84?-.05:-.14,1.18,0,aspect<.84?49:45);
+    return point(-1.49,1.40,.79,aspect<.84?-.045:-.10,1.29,-.025,aspect<.84?49:40);
   }
   const path=[
-    [6.80,1.57,4.12,-.49,1.14,.82,44],
-    [5.90,1.55,4.46,-.39,1.14,.60,44],
-    [4.08,1.51,3.79,-.29,1.16,.30,44],
-    [2.13,1.47,3.00,-.20,1.21,.07,45],
-    [.13,1.52,2.73,-.23,1.18,.05,46],
-    [-2.25,1.58,4.19,-.53,1.19,-.04,45],
-    [-6.00,1.65,6.63,-.73,1.19,-.02,44]
+    [-4.25,1.49,9.8,-.72,1.02,.08,46],
+    [-3.6,1.48,6.75,-.6,1.08,.04,44],
+    [-2.96,1.49,4.12,-.37,1.11,0,42],
+    [-2.25,1.43,2.15,-.16,1.15,-.06,43],
+    [-2.35,1.47,-.75,-.27,1.16,-.04,44],
+    [-3.50,1.52,-3.6,-.67,1.07,-.04,45],
+    [-6.7,1.6,-7.6,-.5,.99,.02,46]
   ];
   const cinemaLines=path[0].map((_,i)=>new THREE.CatmullRomCurve3(path.map((p,j)=>new THREE.Vector3(j,p[i],0)),false,'catmullrom',.45));
   function cinematic(t){
-    const u=clamp(t/42.4,0,1);
+    const u=clamp(t/48,0,1);
     const p=cinemaLines.map(line=>line.getPoint(u*u*(3-2*u)).y);
-    const slip=clamp((u-.67)/.33),eased=slip*slip*(3-2*slip);
-    const lateral=Math.atan2(p[2],p[0]);
-    p[3]+=Math.sin(lateral)*eased*.62;p[5]-=Math.cos(lateral)*eased*.62;
-    p[4]-=Math.sin(Math.PI*u)**2*.23;
-    if(aspect<.84){p[3]*=.65;p[5]*=.71;p[6]+=5;}
+    if(aspect<.84){p[3]*=.45;p[6]+=7;}
     return point(...p);
   }
   function blendState(to,alpha){
@@ -263,26 +259,17 @@ function start(){
       cx=mix(cx,vx,1-Math.exp(-dt*7.2));cz=mix(cz,vz,1-Math.exp(-dt*7.2));
       free.x=clamp(free.x+cx*dt,-43,43);free.z=clamp(free.z+cz*dt,-62,59);
       const d=Math.hypot(free.x,free.z);if(d<1.26){if(d>.001){free.x*=1.26/d;free.z*=1.26/d;}else free.z=1.26;}
-      free.fov=aspect<.84?49:44;
+      free.fov=aspect<.84?52:43;
       const t=reduced.matches?Math.min(1,dt*30):1-Math.exp(-dt*7.5);
       blendState(free,t);
     }else if(mode==='close'){
-      movieT+=dt;
-      const dest=closeShot(),a0=Math.atan2(entry.x,entry.z),a1=Math.atan2(dest.x,dest.z);
-      const t=clamp(movieT/2.35,0,1),z=t*t*(3-2*t),a=a0+angle(a0,a1)*z;
-      const r=mix(Math.hypot(entry.x,entry.z),Math.hypot(dest.x,dest.z),z);
-      if(t<1){
-        dest.x=r*Math.sin(a);dest.z=r*Math.cos(a);dest.y=mix(entry.y,dest.y,z);
-        const facing=point(dest.x,dest.y,dest.z,aspect<.84?-.05:-.14,1.18,0,dest.fov);
-        dest.yaw=entry.yaw+angle(entry.yaw,facing.yaw)*clamp(z*1.25,0,1);dest.pitch=mix(entry.pitch,facing.pitch,z);
-      }
-      blendState(dest,1-Math.exp(-dt*7.6));
+      blendState(closeShot(),1-Math.exp(-dt*2.8));
     }else if(mode==='cinema'){
-      movieT+=dt;const t=clamp((movieT-2.15)/4.05,0,1),f=t*t*(3-2*t);
-      const shot=cinematic(movieT-2.6);
+      movieT+=dt;const t=clamp(movieT/5.3,0,1),f=t*t*(3-2*t);
+      const shot=cinematic(movieT-3.8);
       if(f<1){for(const k of ['x','y','z','pitch','fov'])shot[k]=mix(entry[k],shot[k],f);shot.yaw=entry.yaw+angle(entry.yaw,shot.yaw)*f;}
       blendState(shot,1-Math.exp(-dt*7));
-      if(movieT>=50)manual();
+      if(movieT>=52)manual();
     }else{
       walkT+=dt;
       const base=entry.yaw;
@@ -297,7 +284,7 @@ function start(){
     }
     const bob=reduced.matches?0:Math.min(speed*.009,.022)*Math.sin(phase);
     const breath=reduced.matches?0:Math.sin(clock*.84)*.005;
-    const roll=reduced.matches?0:-.013+Math.sin(clock*.48)*.0026+Math.sin(phase*.5)*Math.min(speed*.002,.0048)+(mode==='cinema'?.019*Math.sin(movieT*.21-.9):0);
+    const roll=reduced.matches?0:-.013+Math.sin(clock*.48)*.0019+Math.sin(phase*.5)*Math.min(speed*.002,.0048);
     camera.position.set(state.x,state.y+bob+breath,state.z);
     camera.rotation.set(state.pitch,-state.yaw,roll,'YXZ');
     if(Math.abs(camera.fov-state.fov)>.025){camera.fov=state.fov;camera.updateProjectionMatrix();}
@@ -313,7 +300,6 @@ function start(){
       performanceStart=ms;performanceFrames=0;
     }
     if(frames===1)body.dataset.ready='true';
-    const stage=mode==='cinema'?(movieT<2.6?'hold':movieT<19?'approach':movieT<36?'side':'release'):'still';if(body.dataset.stage!==stage)body.dataset.stage=stage;
     raf=requestAnimationFrame(frame);
   }
   raf=requestAnimationFrame(frame);
