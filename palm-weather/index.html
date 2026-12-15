@@ -228,143 +228,241 @@ function village(root,buildings=58,radius=39){
 }
 
 
-function cloudBank(width,height){
- // Angular height field of overlapping cumulus lobes. R stores density and G incident light.
- const K=width/TAU,count=width*height,dep=new Float32Array(count),lump=new Float32Array(count);
- let state=591708;
- const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296),between=(a,b)=>a+(b-a)*rand();
- const deck=new Float32Array(65536);for(let i=0;i<deck.length;i++)deck[i]=rand()-.5;
- function noise(x,y){
-  let i=floor(x),j=floor(y);x-=i;y-=j;x=x*x*(3-2*x);y=y*y*(3-2*y);
-  const r=256*(j&255),t=256*((j+1)&255),a=i&255,b=(i+1)&255;
-  return (deck[r+a]*(1-x)+deck[r+b]*x)*(1-y)+(deck[t+a]*(1-x)+deck[t+b]*x)*y
- }
- function puff(u,h,rx,ry,z,steps){
-  let X=width*.5+u*K,Y=h*K,A=K*rx,B=K*ry,R=sqrt(A*B),Z=z*K;
-  let x1=floor(X-A),x2=floor(X+A)+1,y1=max(0,floor(Y-B)),y2=min(height,floor(Y+B)+1);
-  for(let y=y1;y<y2;y++){
-   let v=(y-Y)/B,j=y*width;
-   for(let x=x1;x<x2;x++){
-    let f=(x-X)/A,inside=1-v*v-f*f;if(inside<=0)continue;
-    let l=j+(x+width)%width;
-    const height=R*sqrt(inside);
-    dep[l]=max(dep[l],Z+height);lump[l]=max(lump[l],height)
+function seedAir(){
+ // World units in this simulation are kilometres. The coarse field is cloud water potential, not radiance.
+ const nx=160,ny=40,nz=160,W=48,H=6,cell=W/nx;
+ let state=312019;
+ function next(){return (state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296}
+ const pick=(a,b)=>a+(b-a)*next();
+ const weather=new Uint8Array(nx*ny*nz);
+ function puff(x,y,z,a,b,c,amount){
+  const u=(x/W+.5)*nx-.5,v=y/H*ny-.5,w=(z/W+.5)*nz-.5;
+  a/=cell;b*=ny/H;c/=cell;
+  for(let k=max(0,floor(w-c*1.38));k<=min(nz-1,w+c*1.38);k++){
+   let dk=((k-w)/c)**2;
+   for(let j=max(0,floor(v-1.38*b));j<=min(ny-1,v+1.38*b);j++){
+    const dv=((j-v)/b)**2+dk;if(dv>1.88)continue;
+    for(let i=max(0,floor(u-1.38*a));i<=min(nx-1,u+1.38*a);i++){
+     let d2=dv+((i-u)/a)**2,m=round(255*amount*sat((1.86-d2)*.555)),n=(k*ny+j)*nx+i;
+     if(m>weather[n])weather[n]=m
+    }
    }
   }
-  if(steps>0)for(let i=0;i<7;i++){
-    let a=between(-.25,3.46),r=between(.16,.425),c=between(.71,.98);
-    puff(u+c*rx*cos(a),h+ry*c*sin(a),rx*r,ry*r*between(.81,1.25),max(0,z+min(rx,ry)*between(-.18,.5)),steps-1)
+ }
+ function cumulus(x,z,width,depth,rise){
+  let base=1.18+pick(-.13,.09);
+  puff(x,base+rise*.124,z,width*1.12,rise*.276,depth*1.045,.84);
+  for(let i=0;i<14;i++){
+   let a=i*2.399,rad=sqrt(next()),dx=rad*cos(a),dz=rad*sin(a);
+   let cap=rise*pick(.51,1.04)*(1.-.61*rad*rad);
+   const xx=x+width*dx,zz=z+depth*dz,sz=pick(.28,.54);
+   puff(xx,base+cap*.49,zz,width*sz,cap*.65,depth*sz,pick(.87,1.09));
+   for(let j=0;j<6;j++){
+    let ang=j*2.399+next(),s=sz*pick(.25,.57),v=cap*pick(.59,.995);
+    puff(xx+width*sz*.62*cos(ang)+.084*v,base+v,zz+depth*sz*.68*sin(ang),width*s,cap*pick(.128,.342),depth*s,pick(.76,1.06))
+   }
   }
  }
- function tower(u,h,dx,dy){
-  puff(u,h,dx,dy*.185,0,1);
-  for(let j=0;j<15;j++){
-   let a=between(-.95,.97),r=between(.12,.33),v=pow(1-abs(a),.62);
-   let rx=dx*r,ry=dy*(.14+.39*v)*between(.54,1.18);
-   puff(u+a*dx,h+ry*.73,rx,min(ry,rx*1.57),0,2)
-  }
-  for(let j=0;j<17;j++){
-   let r=between(.041,.21);
-   puff(u+between(-1.25,1.25)*dx,h+between(-.12,.37)*dy,r*dx,r*dy*.42,0,1)
-  }
+ for(let i=0;i<58;i++){
+  const a=i*2.4,r=pick(13.9,22.2);
+  cumulus(r*sin(a),r*cos(a),pick(.48,2.36),pick(.61,1.72),pick(.45,1.48))
  }
- for(let j=0;j<50;j++)tower(j*TAU/50-PI,.045+rand()*.044,between(.063,.192),between(.021,.084));
- for(let j=0;j<14;j++){
-  let q=TAU*j/14-PI;if(abs(q)>.91)tower(q,between(.109,.219),between(.13,.41),between(.096,.331))
+ for(let i=0;i<23;i++){
+  const a=i*2.4,r=pick(4.7,13.8);if(cos(a)<-.53)continue;
+  cumulus(r*sin(a),r*cos(a),pick(.76,2.04),pick(1.1,2.61),pick(.58,2.48))
  }
- tower(-.488,.147,.232,.184);tower(-.257,.149,.244,.304);
- puff(-.23,.318,.105,.116,.017,3);puff(-.319,.291,.098,.098,.024,2);
- tower(.316,.122,.127,.073);tower(.71,.156,.245,.14);
- for(let i=0;i<24;i++)puff(between(.035,.78),between(.204,.329),between(.018,.083),between(.003,.013),0,1);
- const buf=new Uint8Array(count*2),surface=new Float32Array(count);
- for(let y=0;y<height;y++)for(let x=0;x<width;x++){
-  let i=y*width+x,U=x/K,V=y/K;
-  if(V>.566)continue;
-  let a=0,b=0;
-  let s=29,f=.030;
-  for(let j=0;j<5;j++){
-   a+=noise(U*s,V*s)*f;b+=noise(V*s+7.49,U*s+2.065)*f;
-   s*=2.109;f*=.57
-  }
-  let xx=(x+width+round(a*K))%width,yy=sat(y+round(b*K),0,height-1),k=yy*width+xx;
-  const l=lump[k];if(l<=0)continue;
-  let ht=dep[k];
-  surface[i]=ht+(a+.57*b)*K*.36;
-  buf[i*2]=floor(255*sm(sat(l/(K*.013)+.149)));
+ cumulus(-2.66,-9.43,2.113,1.65,2.21);
+ cumulus(-1.28,-8.76,1.48,1.33,1.68);
+ cumulus(-.15,-11.37,1.04,1.071,.65);
+ cumulus(4.76,-12.43,1.34,1.08,.82);
+ cumulus(7.12,-10.57,1.21,1.14,1.21);
+ cumulus(-1.51,-10.76,1.291,1.13,2.74);
+ cumulus(3.84,1.15,1.342,1.488,1.71);
+ cumulus(-1.57,1.92,1.734,1.05,1.38);
+ cumulus(-5.95,-8.95,1.02,1.4,1.307);
+ cumulus(-.42,-9.57,1.176,.748,1.34);
+ // Periodic multiscale density variations and curl offsets. No projected images.
+ const N=64,noise=new Uint8Array(N*N*N*4),lut=new Float32Array(N*N*N);
+ for(let i=0;i<lut.length;i++)lut[i]=next();
+ function value(i,j,k,t,offset){
+   let m=(N>>t)-1;
+   let x=i>>t,y=j>>t,z=k>>t,fx=sm((i&((1<<t)-1))/(1<<t)),fy=sm((j&((1<<t)-1))/(1<<t)),fz=sm((k&((1<<t)-1))/(1<<t));
+   let v=(x+1)&m,L=((y+1)&m)<<6;
+   y<<=6;
+   let a=offset+(z<<12),b=offset+(((z+1)&m)<<12);
+   const q=mix(mix(lut[a+y+x],lut[a+y+v],fx),mix(lut[a+L+x],lut[a+L+v],fx),fy);
+   const r=mix(mix(lut[b+y+x],lut[b+y+v],fx),mix(lut[b+L+x],lut[b+L+v],fx),fy);
+   return mix(q,r,fz)
  }
- for(let y=1;y<height-1;y++)for(let x=0;x<width;x++){
-  let j=y*width+x;if(!buf[2*j])continue;
-  let ht=surface[j],shadow=0,occlusion=0;
-  for(let q=1;q<75;q=q*1.53+1){
-    let dx=round(q*.79),dy=round(q);
-    if(dy+y>=height)break;
-    let delta=surface[(y+dy)*width+(x+dx)%width]-ht;
-    shadow=max(shadow,(delta+.48*q)/(q+6));
-    occlusion=max(occlusion,(surface[(y+dy)*width+(x-dx+width)%width]-ht)/(q+6))
-  }
-  let edge=surface[j+width]-surface[j-width]+.52*(surface[j+1]-surface[j-1]);
-  let l=.364+.181*sat((y/K-.119)*8)+.609*(1-sm(sat(shadow*1.17)))-.17*sat(occlusion)+.055*sat(-edge,-1,1);
-  buf[j*2+1]=round(255*sat(l))
+ for(let k=0;k<N;k++)for(let j=0;j<N;j++)for(let i=0;i<N;i++){
+  let p=(k*64+j)*64+i,l=p*4;
+  const a=value(i,j,k,3,0),b=value(i,j,k,2,32768),c=value(i,j,k,1,81920);
+  noise[l]=round(255*(.522*a+.272*b+.14*c+.066*lut[p]));
+  noise[l+1]=round(255*(.73*value(i,j,k,3,36864)+.27*c));
+  noise[l+2]=round(255*(.72*value(i,j,k,3,196608)+.28*b));
+  noise[l+3]=round(255*(.642*value(i,j,k,2,180224)+.358*c));
  }
- return buf
+ return {weather,noise}
 }
 
 
 function fieldSky(root){
- const low=coarse?768:1024;
- function cloudMap(pixels,w){
-  let tex=new T.DataTexture(pixels,w,w/8,T.RGFormat,T.UnsignedByteType);
-  tex.minFilter=T.LinearFilter;tex.magFilter=T.LinearFilter;tex.wrapS=T.RepeatWrapping;
-  tex.needsUpdate=true;return tex
+ const {weather,noise}=seedAir();
+ function volume(bytes,w,h,d,format,wrap){
+  const s=new T.Data3DTexture(bytes,w,h,d);
+  s.format=format;s.type=T.UnsignedByteType;s.magFilter=s.minFilter=T.LinearFilter;
+  s.wrapS=s.wrapT=s.wrapR=wrap;s.unpackAlignment=1;s.generateMipmaps=false;s.needsUpdate=true;
+  return s
  }
- const bank={value:cloudMap(cloudBank(low,low/8),low)};
- if(typeof Worker!=='undefined'){
-  let src=`const {PI,sin,cos,sqrt,pow,min,max,abs,round,floor}=Math,TAU=PI*2;
-  const sat=(x,a=0,b=1)=>min(b,max(a,x)),sm=t=>t*t*(3-2*t);
-  ${cloudBank.toString()}
-  onmessage=e=>{let data=cloudBank(e.data,e.data/8);postMessage(data,[data.buffer])}`;
-  const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
-  try{
-   const job=new Worker(url),w=coarse?3072:4096;
-   const release=()=>{job.terminate();URL.revokeObjectURL(url)};
-   job.onerror=release;
-   job.onmessage=e=>{const old=bank.value;bank.value=cloudMap(e.data,w);old.dispose();release()};
-   job.postMessage(w)
-  }catch(e){URL.revokeObjectURL(url)}
- }
- const sky=mesh(root,new T.SphereGeometry(277,48,24),new T.ShaderMaterial({
-   uniforms:{...fx,bank,skyShift:{value:0}},side:T.BackSide,depthWrite:false,
-   vertexShader:`varying vec3 ray;void main(){ray=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-   fragmentShader:`
-   varying vec3 ray;uniform sampler2D bank,randTex;uniform float clock,skyShift;
-   float n2(vec2 p){return texture2D(randTex,(p+.5)/256.).x;}
+ const cloudMap=volume(weather,160,40,160,T.RedFormat,T.ClampToEdgeWrapping);
+ const vortices=volume(noise,64,64,64,T.RGBAFormat,T.RepeatWrapping);
+ const target=()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
+ let read=target(),write=target(),frame=0,oldTime=-10,oldRatio=0;
+ const size=new T.Vector2(),previous=new T.Matrix4(),before=new T.Quaternion();
+ const u={
+   clock:fx.clock,waterField:{value:cloudMap},currents:{value:vortices},past:{value:read.texture},
+   jitter:{value:0},retain:{value:0},invLens:{value:camera.projectionMatrixInverse},eyeMatrix:{value:camera.matrixWorld},
+   oldCamera:{value:previous},airOrigin:{value:vec()}
+ };
+ const screen=new T.PlaneGeometry(2,2);
+ const cloudy=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.1,3);
+ eye.position.z=1;
+ const shader=new T.ShaderMaterial({
+  uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,
+  vertexShader:`
+   uniform mat4 invLens,eyeMatrix;
+   varying vec3 viewRay;
    void main(){
-    vec3 v=normalize(ray);float h=max(.0,v.y);
-    vec3 sunDir=normalize(vec3(.61,.66,-.91));float toward=max(0.,dot(v,sunDir));
-    float u=atan(v.x,-v.z)*.159154943+.5;
-    float lat=asin(min(.99999,h));
-    float side=.000727*clock+.0045*sin(clock*.037);
-    
-    vec2 st=vec2(u-side-skyShift,lat*1.444);
-    vec2 clouds=texture2D(bank,st).rg;
-    float body=clouds.g;
-    float a=clouds.r*smoothstep(.008,.084,h)*(1.-smoothstep(.53,.646,h));
-    vec3 ocean=mix(vec3(.928,.985,.974),vec3(.082,.416,.773),pow(smoothstep(-.038,.698,h),.415));
-    ocean=mix(ocean,vec3(.047,.235,.553),smoothstep(.541,1.,h)*.76);
-    vec2 wind=v.xz/(h+.207);wind.x-=clock*.0068;
-    vec2 f=vec2(wind.x*.95+wind.y*.25,wind.y*.77-wind.x*.136);
-    float cirrus=.54*n2(f*vec2(3.,16.))+.28*n2(f*vec2(9.,36.))+.12*n2(f*vec2(22.,55.))+.06*n2(f*102.);
-    ocean+=smoothstep(.44,.84,cirrus)*.135*vec3(.95,.99,.92);
-    vec3 c=mix(vec3(.407,.567,.73),vec3(1.071,1.057,1.006),body);
-    c=mix(c,vec3(.859,.932,.958),.5*(1.-smoothstep(.036,.21,h)));
-    vec3 sky=mix(ocean,c,a);
-    sky+=vec3(.242,.195,.138)*pow(toward,5.)+vec3(.49,.41,.263)*pow(toward,33.)+vec3(1.,.91,.78)*pow(toward,391.);
-    sky=mix(vec3(.928,.975,.956),sky,smoothstep(.002,.125,h));
-    float film=fract(sin(dot(gl_FragCoord.xy,vec2(36.793,19.301)))*31584.331);
-    gl_FragColor=vec4(sky+.013*(film-.5),1.);
+    vec3 q=(invLens*vec4(position.xy,.65,1.)).xyz;
+    viewRay=mat3(eyeMatrix)*q;gl_Position=vec4(position.xy,0.,1.);
+   }`,
+  fragmentShader:`
+   precision highp float;
+   precision highp sampler3D;
+   uniform sampler3D waterField,currents;
+   uniform sampler2D past;
+   uniform vec3 airOrigin;
+   uniform float clock,jitter,retain;
+   uniform mat4 oldCamera;
+   varying vec3 viewRay;
+   const vec3 lightDir=vec3(.477,.516,-.711);
+   const vec3 airTint=vec3(.896,.943,.984);
+   float noiseAt(vec3 p){
+     return textureLod(currents,(p+.5)/64.,0.).r-.5;
+   }
+   float density(vec3 p,bool detail){
+     float edge=max(abs(p.x),abs(p.z));
+     if(edge>23.61||p.y<.91||p.y>5.2)return 0.;
+     vec3 turb=p*vec3(9.,8.42,9.38)-vec3(.032,.059,0.)*clock;
+     vec4 flow=textureLod(currents,(turb+.5)/64.,0.)-.5;
+     vec3 q=p+flow.gab*vec3(1.19,.584,1.05);
+     float water=textureLod(waterField,q*vec3(1./48.,1./6.,1./48.)+vec3(.5,0.,.5),0.).r;
+     if(water<.071)return 0.;
+     float d=water-.597+1.54*flow.r;
+     if(detail&&d>-.32){
+       d+=.855*noiseAt(p*vec3(34.51,35.,34.6)+vec3(3.5*flow.r-.184*clock,-.22*clock,0.));
+       d+=.415*noiseAt(p*vec3(126.,119.,120.)+vec3(9.1*flow.r-.58*clock,0.,0.));
+       d+=.171*noiseAt(p*vec3(435.,411.,437.)-vec3(2.45,.71,0.)*clock);
+     }
+     return smoothstep(-.106,.518,d)*smoothstep(.958,1.43+.22*flow.r,p.y)*(1.-smoothstep(19.64,23.9,edge));
+   }
+   float extinction(vec3 p){
+    // A second ray points at the sun. Closely spaced steps resolve the sunlit fringe.
+    float depth=.070*density(p+lightDir*.052,false);
+    depth+=.110*density(p+lightDir*.137,false);
+    depth+=.175*density(p+lightDir*.271,false);
+    depth+=.288*density(p+lightDir*.493,false);
+    depth+=.470*density(p+lightDir*.856,false);
+    depth+=.690*density(p+lightDir*1.44,false);
+    return depth;
+   }
+   vec3 sunlitAir(vec3 ray,float h,float mu){
+    float optical=1.-exp(-.151/(h+.024));
+    vec3 sky=vec3(.023,.317,.649)+optical*vec3(.806,.65,.339);
+    float haze=.134*pow(mu,7.)+.468*pow(mu,53.)+.65*pow(mu,494.)+.81*smoothstep(.999976,.999995,mu);
+    sky+=haze*vec3(1.,.883,.716);
+    // Separate upper-air shear at the height of thin ice clouds.
+    vec2 uv=ray.xz*7.65/max(.085,h)-clock*vec2(.024,.007);
+    float ice=noiseAt(vec3(uv*vec2(.44,1.913),3.2));
+    ice+=.49*noiseAt(vec3(uv*vec2(.775,5.67),5.17));
+    ice+=.24*noiseAt(vec3(uv*vec2(1.839,12.41),6.071));
+    sky=mix(sky,vec3(.922,.963,1.),smoothstep(.114,.466,ice)*.217*smoothstep(.096,.62,h));
+    return mix(airTint,sky,smoothstep(.006,.138,h));
+   }
+   vec3 integrate(vec3 ray,float off){
+    float h=max(ray.y,0.),mu=clamp(dot(ray,normalize(lightDir)),.0,1.);
+    vec3 clearAir=sunlitAir(ray,h,mu);
+    if(h<.046)return clearAir;
+    float nearT=(.959-airOrigin.y)/h,farT=min(23.90,(5.3-airOrigin.y)/h);
+    float trans=1.,halo=.88+.31*pow(mu,7.)+.9*pow(mu,21.);
+    vec3 result=vec3(0.);
+    vec3 drift=vec3(1.17*sin(clock*.0138),0.,.323*sin(clock*.019));
+    float shear=.22*sin(clock*.017);
+    const int STEPS=${coarse?32:44};
+    float stride=(farT-nearT)/float(STEPS);
+    for(int i=0;i<STEPS;i++){
+     float f=(float(i)+off)/float(STEPS);
+     float t=nearT+(farT-nearT)*(.51*f+.49*f*f);
+     float ds=stride*(.51+.98*f);
+     vec3 p=airOrigin+t*ray-drift;p.x-=shear*(p.y-1.3);
+     float d=density(p,true);if(d<.001)continue;
+     float tau=extinction(p);
+     float scatter=.79*exp(-6.7*tau)+.29*exp(-1.78*tau)+.18*exp(-.395*tau);
+     float ambient=.218+.176*smoothstep(1.07,3.48,p.y)+.091*exp(-2.13*tau);
+     float forward=scatter*halo*(.78+.22*exp(-1.6*d));
+     vec3 radiance=vec3(.792,.981,1.375)*ambient+vec3(1.,.934,.813)*forward;
+     float attenuation=exp(-d*ds*7.55);
+     float aerial=1.-exp(-max(0.,t-3.3)*.030);
+     result+=mix(radiance,airTint*airTint,aerial)*trans*(1.-attenuation);
+     trans*=attenuation;if(trans<.012)break;
+    }
+    vec3 v=sqrt(result+trans*clearAir*clearAir);
+    return min(v,vec3(.862))+.151*(1.-exp(-7.18*max(vec3(0.),v-.862)));
+   }
+   void main(){
+    vec3 dir=normalize(viewRay);
+    float j=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+jitter);
+    vec3 current=integrate(dir,j);
+    vec4 prev=oldCamera*vec4(dir,0.);
+    if(retain>0.&&prev.w>.01){
+     vec2 uv=prev.xy/prev.w*.5+.5;
+     if(all(greaterThan(uv,vec2(.001)))&&all(lessThan(uv,vec2(.999)))){
+      vec3 history=texture2D(past,uv).rgb;
+      current=mix(current,history,retain);
+     }
+    }
+    gl_FragColor=vec4(current,1.);
    }`
- }));sky.renderOrder=-19;sky.frustumCulled=false;
- return sky
+ });
+ mesh(cloudy,screen,shader).frustumCulled=false;
+ const visible={value:read.texture};
+ const panel=mesh(root,screen,new T.ShaderMaterial({uniforms:{skyPass:visible},depthTest:true,depthWrite:false,toneMapped:false,
+ vertexShader:`varying vec2 coords;void main(){coords=uv;gl_Position=vec4(position.xy,1.,1.);}`,
+ fragmentShader:`uniform sampler2D skyPass;varying vec2 coords;
+ void main(){
+  vec3 sky=texture2D(skyPass,coords).rgb;
+  float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+  gl_FragColor=vec4(sky+(grain-.5)*.006,1.);
+ }`}));
+ panel.frustumCulled=false;panel.renderOrder=20;
+ return t=>{
+  renderer.getDrawingBufferSize(size);
+  const aspect=size.x/size.y,cap=(coarse?181000:438000)*quality;
+  const factor=min(.89,sqrt(cap/(size.x*size.y)));
+  let w=max(2,round(size.x*factor)),h=max(2,round(size.y*factor));
+  if(read.width!==w||read.height!==h||abs(aspect-oldRatio)>.001||t-oldTime>.15){
+   read.setSize(w,h);write.setSize(w,h);frame=0
+  }
+  oldRatio=aspect;oldTime=t;
+  u.past.value=read.texture;
+  u.airOrigin.value.copy(camera.position).multiplyScalar(.001);
+  u.retain.value=frame===0?0:min(frame/(frame+1),.866-.44*sat(camera.quaternion.angleTo(before)*14));
+  u.jitter.value=(frame*.61803398875)%1.;
+  const prior=renderer.getRenderTarget();
+  renderer.setRenderTarget(write);renderer.render(cloudy,eye);renderer.setRenderTarget(prior);
+  previous.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);before.copy(camera.quaternion);
+  visible.value=write.texture;[read,write]=[write,read];frame++
+ }
 }
 
 
@@ -817,7 +915,7 @@ function field(){
  const motes=new T.BufferGeometry();motes.setAttribute('position',new T.Float32BufferAttribute(stuff,3));
  const pollen=new T.Points(motes,new T.PointsMaterial({size:.0064,color:0xfffbd4,blending:T.AdditiveBlending,transparent:true,opacity:.633,depthWrite:false}));root.add(pollen);
  return t=>{
-  sky.position.copy(camera.position);sky.material.uniforms.skyShift.value=.0198*sm(sat((1/camera.aspect-1.12)/.68));turnOver();distance(t);
+  sky(t);turnOver();distance(t);
   flies.forEach(({body,wings},j)=>{
    let u=t*.71+2.8*j;
    body.position.set(2.57*sin(u)+sin(u*1.171)*.65,1.29+.176*sin(u*4+2.1*j)+.341*fx.press.value,-4.26+j*.683+1.61*cos(u));
