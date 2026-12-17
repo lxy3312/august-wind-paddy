@@ -271,19 +271,48 @@ function seedAir(){
   const a=i*2.4,r=pick(4.7,13.8);if(cos(a)<-.53)continue;
   cumulus(r*sin(a),r*cos(a),pick(.76,2.04),pick(1.1,2.61),pick(.58,2.48))
  }
- cumulus(-2.66,-9.43,2.113,1.65,2.21);
- cumulus(-1.28,-8.76,1.48,1.33,1.68);
- cumulus(-.15,-11.37,1.04,1.071,.65);
- cumulus(4.76,-12.43,1.34,1.08,.82);
- cumulus(7.12,-10.57,1.21,1.14,1.21);
- cumulus(-1.51,-10.76,1.291,1.13,2.74);
+ cumulus(-3.47,-9.43,1.78,1.65,2.68);
+ cumulus(-2.34,-8.76,1.53,1.33,1.92);
+ cumulus(-.22,-12.37,.79,1.071,.76);
+ cumulus(4.90,-13.32,1.29,1.04,1.15);
+ cumulus(7.38,-10.57,1.33,1.24,1.52);
+ cumulus(-2.01,-10.76,1.321,1.13,3.34);
  cumulus(3.84,1.15,1.342,1.488,1.71);
  cumulus(-1.57,1.92,1.734,1.05,1.38);
  cumulus(-5.95,-8.95,1.02,1.4,1.307);
- cumulus(-.42,-9.57,1.176,.748,1.34);
+ cumulus(-.94,-9.57,1.076,.748,1.49);
+ // A few separate turrets above the updraft and wind-torn cloud fragments to the east.
+ puff(-1.82,3.76,-10.18,.493,.561,.629,.905);
+ puff(-1.59,3.96,-10.35,.285,.408,.532,.89);
+ puff(-2.22,3.635,-10.34,.33,.48,.625,.89);
+ puff(1.534,1.536,-7.35,.413,.181,.414,.614);
+ puff(1.687,1.69,-7.3,.222,.167,.298,.72);
+ puff(1.29,1.474,-7.22,.235,.145,.243,.622);
+ puff(1.99,1.556,-7.41,.279,.155,.33,.648);
+ puff(.855,1.413,-7.51,.144,.14,.209,.559);
  // Periodic multiscale density variations and curl offsets. No projected images.
  const N=64,noise=new Uint8Array(N*N*N*4),lut=new Float32Array(N*N*N);
  for(let i=0;i<lut.length;i++)lut[i]=next();
+ // Periodic cell distances. Stamp each feature into a short, wrapped neighbourhood.
+ function cells(spacing){
+  const field=new Float32Array(N*N*N).fill(1),s=1/spacing;
+  for(let z=0;z<N;z+=spacing)for(let y=0;y<N;y+=spacing)for(let x=0;x<N;x+=spacing){
+   const a=x+spacing*next(),b=y+spacing*next(),c=z+spacing*next();
+   for(let k=floor(c)-spacing+1;k<=c+spacing;k++){
+    const dz=(k-c)*s;
+    for(let j=floor(b)-spacing+1;j<=b+spacing;j++){
+     const d2=dz*dz+((j-b)*s)**2;if(d2>=1)continue;
+     const line=((k&63)*64+(j&63))*64;
+     for(let i=floor(a)-spacing+1;i<=a+spacing;i++){
+      const p=line+(i&63),d=d2+((i-a)*s)**2;
+      if(d<field[p])field[p]=d
+     }
+    }
+   }
+  }
+  return field
+ }
+ const lobes=cells(8),folds=cells(4);
  function value(i,j,k,t,offset){
    let m=(N>>t)-1;
    let x=i>>t,y=j>>t,z=k>>t,fx=sm((i&((1<<t)-1))/(1<<t)),fy=sm((j&((1<<t)-1))/(1<<t)),fz=sm((k&((1<<t)-1))/(1<<t));
@@ -297,12 +326,28 @@ function seedAir(){
  for(let k=0;k<N;k++)for(let j=0;j<N;j++)for(let i=0;i<N;i++){
   let p=(k*64+j)*64+i,l=p*4;
   const a=value(i,j,k,3,0),b=value(i,j,k,2,32768),c=value(i,j,k,1,81920);
-  noise[l]=round(255*(.522*a+.272*b+.14*c+.066*lut[p]));
+  const cloudlet=1.-.73*sqrt(lobes[p])-.27*sqrt(folds[p]);
+  noise[l]=round(255*sat(.5+1.07*(cloudlet-.487)+.33*(a-.5)+.19*(b-.5)+.084*(c-.5)));
   noise[l+1]=round(255*(.73*value(i,j,k,3,36864)+.27*c));
   noise[l+2]=round(255*(.72*value(i,j,k,3,196608)+.28*b));
   noise[l+3]=round(255*(.642*value(i,j,k,2,180224)+.358*c));
  }
- return {weather,noise}
+ // Bound empty space with a weighted Manhattan distance transform. One unit is 150 m.
+ // The green channel lets a ray stride across open air without missing the edges of a cloud.
+ const grid=new Uint8Array(weather.length*2),stride=nx*ny;
+ for(let p=0;p<weather.length;p++){
+  grid[2*p]=weather[p];
+  grid[2*p+1]=weather[p]>=26?0:255;
+ }
+ for(let p=0;p<weather.length;p++){
+  const j=p*2+1;
+  if(grid[j])grid[j]=min(grid[j],p%nx?grid[j-2]+2:255,p%stride>=nx?grid[j-2*nx]+1:255,p>=stride?grid[j-2*stride]+2:255)
+ }
+ for(let p=weather.length-1;p>=0;p--){
+  const j=p*2+1;
+  if(grid[j])grid[j]=min(grid[j],p%nx!==nx-1?grid[j+2]+2:255,p%stride<stride-nx?grid[j+2*nx]+1:255,p<weather.length-stride?grid[j+2*stride]+2:255)
+ }
+ return {weather:grid,noise}
 }
 
 
@@ -314,15 +359,15 @@ function fieldSky(root){
   s.wrapS=s.wrapT=s.wrapR=wrap;s.unpackAlignment=1;s.generateMipmaps=false;s.needsUpdate=true;
   return s
  }
- const cloudMap=volume(weather,160,40,160,T.RedFormat,T.ClampToEdgeWrapping);
+ const cloudMap=volume(weather,160,40,160,T.RGFormat,T.ClampToEdgeWrapping);
  const vortices=volume(noise,64,64,64,T.RGBAFormat,T.RepeatWrapping);
  const target=()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false,stencilBuffer:false,generateMipmaps:false,minFilter:T.LinearFilter,magFilter:T.LinearFilter});
  let read=target(),write=target(),frame=0,oldTime=-10,oldRatio=0;
  const size=new T.Vector2(),previous=new T.Matrix4(),before=new T.Quaternion();
  const u={
-   clock:fx.clock,waterField:{value:cloudMap},currents:{value:vortices},past:{value:read.texture},
-   jitter:{value:0},retain:{value:0},invLens:{value:camera.projectionMatrixInverse},eyeMatrix:{value:camera.matrixWorld},
-   oldCamera:{value:previous},airOrigin:{value:vec()}
+   clock:fx.clock,waterField:{value:cloudMap},currents:{value:vortices},drift:{value:vec()},
+   jitter:{value:0},subpixel:{value:new T.Vector2()},invLens:{value:camera.projectionMatrixInverse},eyeMatrix:{value:camera.matrixWorld},
+   airOrigin:{value:vec()}
  };
  const screen=new T.PlaneGeometry(2,2);
  const cloudy=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.1,3);
@@ -331,44 +376,46 @@ function fieldSky(root){
   uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,
   vertexShader:`
    uniform mat4 invLens,eyeMatrix;
+   uniform vec2 subpixel;
    varying vec3 viewRay;
    void main(){
-    vec3 q=(invLens*vec4(position.xy,.65,1.)).xyz;
+    vec3 q=(invLens*vec4(position.xy+subpixel,.65,1.)).xyz;
     viewRay=mat3(eyeMatrix)*q;gl_Position=vec4(position.xy,0.,1.);
    }`,
   fragmentShader:`
    precision highp float;
    precision highp sampler3D;
    uniform sampler3D waterField,currents;
-   uniform sampler2D past;
-   uniform vec3 airOrigin;
-   uniform float clock,jitter,retain;
-   uniform mat4 oldCamera;
+   uniform vec3 airOrigin,drift;
+   uniform float clock,jitter;
    varying vec3 viewRay;
    const vec3 lightDir=vec3(.477,.516,-.711);
    const vec3 airTint=vec3(.896,.943,.984);
    float noiseAt(vec3 p){
      return textureLod(currents,(p+.5)/64.,0.).r-.5;
    }
+   vec3 gridCoord(vec3 p){
+     return p*vec3(1./48.,1./6.,1./48.)+vec3(.5,0.,.5);
+   }
    float density(vec3 p,bool detail){
      float edge=max(abs(p.x),abs(p.z));
-     if(edge>23.61||p.y<.91||p.y>5.2)return 0.;
-     vec3 turb=p*vec3(9.,8.42,9.38)-vec3(.032,.059,0.)*clock;
+     if(edge>23.61||p.y<1.035||p.y>5.2)return 0.;
+     vec3 turb=p*vec3(10.1,9.5,9.8)-vec3(.032,.059,0.)*clock;
      vec4 flow=textureLod(currents,(turb+.5)/64.,0.)-.5;
-     vec3 q=p+flow.gab*vec3(1.19,.584,1.05);
-     float water=textureLod(waterField,q*vec3(1./48.,1./6.,1./48.)+vec3(.5,0.,.5),0.).r;
-     if(water<.071)return 0.;
-     float d=water-.597+1.54*flow.r;
-     if(detail&&d>-.32){
-       d+=.855*noiseAt(p*vec3(34.51,35.,34.6)+vec3(3.5*flow.r-.184*clock,-.22*clock,0.));
-       d+=.415*noiseAt(p*vec3(126.,119.,120.)+vec3(9.1*flow.r-.58*clock,0.,0.));
-       d+=.171*noiseAt(p*vec3(435.,411.,437.)-vec3(2.45,.71,0.)*clock);
+     vec3 q=p+flow.gab*vec3(.89,.442,.84);
+     float water=textureLod(waterField,gridCoord(q),0.).r;
+     if(water<.12)return 0.;
+     float d=water-.545+1.08*flow.r;
+     if(detail&&d>-.25){
+       float bend=noiseAt(p*vec3(31.51,33.,31.6)+vec3(2.7*flow.r-.143*clock,-.175*clock,0.));
+       d+=.56*bend+.284*noiseAt(p*vec3(98.,101.,93.)+vec3(5.1*flow.r-.47*clock,2.4*bend-.24*clock,0.));
+       d+=.138*noiseAt(p*vec3(355.,361.,337.)+vec3(-1.65*clock,5.*bend-.71*clock,0.));
      }
-     return smoothstep(-.106,.518,d)*smoothstep(.958,1.43+.22*flow.r,p.y)*(1.-smoothstep(19.64,23.9,edge));
+     return smoothstep(.12,.36,water)*smoothstep(-.089,.476,d)*smoothstep(1.035,1.39+.235*flow.r,p.y)*(1.-smoothstep(19.64,23.9,edge));
    }
    float extinction(vec3 p){
     // A second ray points at the sun. Closely spaced steps resolve the sunlit fringe.
-    float depth=.070*density(p+lightDir*.052,false);
+    float depth=.070*density(p+lightDir*.052,true);
     depth+=.110*density(p+lightDir*.137,false);
     depth+=.175*density(p+lightDir*.271,false);
     depth+=.288*density(p+lightDir*.493,false);
@@ -377,94 +424,168 @@ function fieldSky(root){
     return depth;
    }
    vec3 sunlitAir(vec3 ray,float h,float mu){
-    float optical=1.-exp(-.151/(h+.024));
-    vec3 sky=vec3(.023,.317,.649)+optical*vec3(.806,.65,.339);
-    float haze=.134*pow(mu,7.)+.468*pow(mu,53.)+.65*pow(mu,494.)+.81*smoothstep(.999976,.999995,mu);
-    sky+=haze*vec3(1.,.883,.716);
-    // Separate upper-air shear at the height of thin ice clouds.
-    vec2 uv=ray.xz*7.65/max(.085,h)-clock*vec2(.024,.007);
-    float ice=noiseAt(vec3(uv*vec2(.44,1.913),3.2));
-    ice+=.49*noiseAt(vec3(uv*vec2(.775,5.67),5.17));
-    ice+=.24*noiseAt(vec3(uv*vec2(1.839,12.41),6.071));
-    sky=mix(sky,vec3(.922,.963,1.),smoothstep(.114,.466,ice)*.217*smoothstep(.096,.62,h));
-    return mix(airTint,sky,smoothstep(.006,.138,h));
+    if(h<.024)return airTint;
+    // Longer paths toward the horizon lose blue contrast first.
+    float path=1.-exp(-.137/(h+.006));
+    vec3 sky=vec3(.025,.24,.54)+vec3(1.04,.77,.48)*pow(vec3(path),vec3(1.48,.77,.53));
+    float glare=.082*pow(mu,6.)+.022/(.048+6.*(1.-mu))+.135*pow(mu,182.)+.864*pow(mu,1198.)+2.3*smoothstep(.999979,.999994,mu);
+    sky=mix(sky,vec3(.99,.89,.814),.29*pow(mu,34.))+glare*vec3(1.,.848,.702);
+    // A wind-sheared ice layer at 10.6 km moves separately from low cumulus.
+    if(h>.12){
+     vec2 uv=mat2(.94,.342,-.342,.94)*ray.xz*(10.6/h)-clock*vec2(.052,.016);
+     vec2 curl=textureLod(currents,(vec3(uv*vec2(.55,.93),5.6)+.5)/64.,0.).gb-.5;
+     float p=uv.y+dot(curl,vec2(5.16,2.89))+.09*uv.x;
+     float veil=textureLod(currents,(vec3(uv.x*.8,p*2.327,4.32)+.5)/64.,0.).b-.5;
+     p+=.93*veil;
+     float ice=.76*curl.x+.46*veil+.214*noiseAt(vec3(uv.x*1.37,p*6.4,3.1))+.128*noiseAt(vec3(uv.x*2.91,p*14.55,1.3));
+     sky=mix(sky,vec3(.922,.963,1.),smoothstep(.041,.392,ice)*.259*smoothstep(.12,.4,h));
+    }
+    return mix(airTint,sky,smoothstep(.024,.129,h));
    }
-   vec3 integrate(vec3 ray,float off){
+   vec4 integrate(vec3 ray,float off){
     float h=max(ray.y,0.),mu=clamp(dot(ray,normalize(lightDir)),.0,1.);
     vec3 clearAir=sunlitAir(ray,h,mu);
-    if(h<.046)return clearAir;
-    float nearT=(.959-airOrigin.y)/h,farT=min(23.90,(5.3-airOrigin.y)/h);
-    float trans=1.,halo=.88+.31*pow(mu,7.)+.9*pow(mu,21.);
+    if(h<.046)return vec4(clearAir,0.);
+    float nextT=(.959-airOrigin.y)/h,farT=min(23.90,(5.3-airOrigin.y)/h);
+    float trans=1.,halo=1.03+.27*pow(mu,7.)+.94*pow(mu,24.);
     vec3 result=vec3(0.);
-    vec3 drift=vec3(1.17*sin(clock*.0138),0.,.323*sin(clock*.019));
+    float weightedInvT=0.;
     float shear=.22*sin(clock*.017);
-    const int STEPS=${coarse?32:44};
-    float stride=(farT-nearT)/float(STEPS);
+    vec3 start=airOrigin-drift;
+    start.x-=shear*(start.y-1.3);
+    vec3 direction=ray-vec3(shear*ray.y,0.,0.);
+    const int STEPS=${coarse?46:60};
+    const float minimumStep=${coarse?'.125':'.089'};
     for(int i=0;i<STEPS;i++){
-     float f=(float(i)+off)/float(STEPS);
-     float t=nearT+(farT-nearT)*(.51*f+.49*f*f);
-     float ds=stride*(.51+.98*f);
-     vec3 p=airOrigin+t*ray-drift;p.x-=shear*(p.y-1.3);
+     if(nextT>=farT)break;
+     vec3 p=start+nextT*direction;
+     // Convert L1 to a lower bound on Euclidean distance. Allow for noise displacement,
+     // trilinear filtering and the vertical shear in the wind.
+     float skip=(22.08*textureLod(waterField,gridCoord(p),0.).g-1.035)*.88;
+     float span=farT-nextT;
+     float ds=min(span,max(minimumStep+.0068*nextT,.44*span/float(STEPS-i)));
+     if(skip>ds){nextT+=skip;continue;}
+     float t=nextT+off*ds;
+     p+=off*ds*direction;
+     nextT+=ds;
      float d=density(p,true);if(d<.001)continue;
      float tau=extinction(p);
-     float scatter=.79*exp(-6.7*tau)+.29*exp(-1.78*tau)+.18*exp(-.395*tau);
-     float ambient=.218+.176*smoothstep(1.07,3.48,p.y)+.091*exp(-2.13*tau);
-     float forward=scatter*halo*(.78+.22*exp(-1.6*d));
-     vec3 radiance=vec3(.792,.981,1.375)*ambient+vec3(1.,.934,.813)*forward;
-     float attenuation=exp(-d*ds*7.55);
-     float aerial=1.-exp(-max(0.,t-3.3)*.030);
-     result+=mix(radiance,airTint*airTint,aerial)*trans*(1.-attenuation);
+     float scatter=.87*exp(-7.1*tau)+.346*exp(-1.98*tau)+.278*exp(-.51*tau);
+     float ambient=.234+.234*smoothstep(1.16,3.58,p.y)+.1*exp(-2.36*tau);
+     float directSun=scatter*halo*(.78+.22*exp(-2.45*d));
+     vec3 radiance=vec3(.761,.978,1.499)*ambient+vec3(1.,.941,.819)*directSun;
+     float attenuation=exp(-d*ds*8.45);
+     float aerial=1.-exp(-max(0.,t-3.7)*.027*(1.+1.9*smoothstep(10.,21.,t)));
+     float visibility=trans*(1.-attenuation);
+     result+=mix(radiance,vec3(.6084,.783225,.958441),aerial)*visibility;
+     weightedInvT+=visibility/t;
      trans*=attenuation;if(trans<.012)break;
     }
     vec3 v=sqrt(result+trans*clearAir*clearAir);
-    return min(v,vec3(.862))+.151*(1.-exp(-7.18*max(vec3(0.),v-.862)));
+    vec3 rgb=min(v,vec3(.847))+.164*(1.-exp(-6.22*max(vec3(0.),v-.847)));
+    // The alpha of this offscreen buffer carries parallax with opacity weighting.
+    return vec4(rgb,min(1.,weightedInvT*2.));
    }
    void main(){
-    vec3 dir=normalize(viewRay);
     float j=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715)))+jitter);
-    vec3 current=integrate(dir,j);
-    vec4 prev=oldCamera*vec4(dir,0.);
-    if(retain>0.&&prev.w>.01){
-     vec2 uv=prev.xy/prev.w*.5+.5;
-     if(all(greaterThan(uv,vec2(.001)))&&all(lessThan(uv,vec2(.999)))){
-      vec3 history=texture2D(past,uv).rgb;
-      current=mix(current,history,retain);
-     }
-    }
-    gl_FragColor=vec4(current,1.);
+    gl_FragColor=integrate(normalize(viewRay),j);
    }`
  });
  mesh(cloudy,screen,shader).frustumCulled=false;
+ const now=target(),blended=new T.Scene(),motion=vec(),lastOrigin=vec();
+ const history={
+   present:{value:now.texture},past:{value:read.texture},invLens:u.invLens,eyeMatrix:u.eyeMatrix,
+   oldCamera:{value:previous},relativeMove:{value:motion},retain:{value:0},pixel:{value:new T.Vector2()}
+ };
+ const resolve=new T.ShaderMaterial({
+  uniforms:history,depthTest:false,depthWrite:false,toneMapped:false,
+  vertexShader:`
+    uniform mat4 invLens,eyeMatrix;
+    varying vec3 ray;
+    varying vec2 coords;
+    void main(){
+     ray=mat3(eyeMatrix)*(invLens*vec4(position.xy,.65,1.)).xyz;
+     coords=uv;gl_Position=vec4(position.xy,0.,1.);
+    }`,
+  fragmentShader:`
+    uniform sampler2D present,past;
+    uniform vec2 pixel;
+    uniform vec3 relativeMove;
+    uniform mat4 oldCamera;
+    uniform float retain;
+    varying vec3 ray;
+    varying vec2 coords;
+    void main(){
+     vec4 c=texture2D(present,coords);
+     vec3 dir=normalize(ray);
+     if(dir.y<.045){gl_FragColor=c;return;}
+     vec2 dx=vec2(pixel.x,0.),dy=vec2(0.,pixel.y);
+     vec4 l=texture2D(present,coords-dx),r=texture2D(present,coords+dx);
+     vec4 u=texture2D(present,coords+dy),d=texture2D(present,coords-dy);
+     vec4 low=min(min(l,r),min(u,d)),high=max(max(l,r),max(u,d));
+     vec4 avg=.25*(l+r+u+d);
+     vec3 clipped=clamp(c.rgb,low.rgb-.028,high.rgb+.028);
+     vec3 fresh=mix(c.rgb,clipped,.48);
+     fresh=mix(fresh,avg.rgb,.13);
+     vec4 previous=oldCamera*vec4(dir+relativeMove*(c.a*.5),0.);
+     if(retain>0.&&previous.w>.01){
+      vec2 uv=previous.xy/previous.w*.5+.5;
+      if(all(greaterThan(uv,pixel))&&all(lessThan(uv,1.-pixel))){
+       vec4 old=texture2D(past,uv);
+       vec3 lo=min(low.rgb,c.rgb),hi=max(high.rgb,c.rgb);
+       vec3 margin=vec3(.009)+.09*(hi-lo);
+       vec3 valid=clamp(old.rgb,lo-margin,hi+margin);
+       float change=length(old.rgb-valid);
+       float miss=abs(old.a-clamp(old.a,min(low.a,c.a),max(high.a,c.a)));
+       float weight=retain*(1.-smoothstep(.017,.19,change))*(1.-smoothstep(.02,.125,miss));
+       fresh=mix(fresh,valid,weight);
+      }
+     }
+     gl_FragColor=vec4(fresh,mix(c.a,avg.a,.2));
+    }`
+ });
+ mesh(blended,screen,resolve).frustumCulled=false;
  const visible={value:read.texture};
- const panel=mesh(root,screen,new T.ShaderMaterial({uniforms:{skyPass:visible},depthTest:true,depthWrite:false,toneMapped:false,
+ const panel=mesh(root,screen,new T.ShaderMaterial({uniforms:{skyPass:visible,pixel:history.pixel},depthTest:true,depthWrite:false,toneMapped:false,
  vertexShader:`varying vec2 coords;void main(){coords=uv;gl_Position=vec4(position.xy,1.,1.);}`,
- fragmentShader:`uniform sampler2D skyPass;varying vec2 coords;
+ fragmentShader:`uniform sampler2D skyPass;uniform vec2 pixel;varying vec2 coords;
  void main(){
   vec3 sky=texture2D(skyPass,coords).rgb;
+  vec2 dx=vec2(pixel.x*.93,0.),dy=vec2(0.,pixel.y*.93);
+  vec3 nearby=.25*(texture2D(skyPass,coords-dx).rgb+texture2D(skyPass,coords+dx).rgb+texture2D(skyPass,coords-dy).rgb+texture2D(skyPass,coords+dy).rgb);
+  sky+=clamp(.39*(sky-nearby),vec3(-.016),vec3(.016));
   float grain=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
   gl_FragColor=vec4(sky+(grain-.5)*.006,1.);
  }`}));
  panel.frustumCulled=false;panel.renderOrder=20;
  return t=>{
   renderer.getDrawingBufferSize(size);
-  const aspect=size.x/size.y,cap=(coarse?181000:438000)*quality;
-  const factor=min(.89,sqrt(cap/(size.x*size.y)));
-  let w=max(2,round(size.x*factor)),h=max(2,round(size.y*factor));
-  if(read.width!==w||read.height!==h||abs(aspect-oldRatio)>.001||t-oldTime>.15){
-   read.setSize(w,h);write.setSize(w,h);frame=0
+  const aspect=size.x/size.y,cap=(coarse?228000:568000)*quality;
+  const factor=min(1,sqrt(cap/(size.x*size.y)));
+  const w=max(2,round(size.x*factor)),h=max(2,round(size.y*factor));
+  const turn=camera.quaternion.angleTo(before),gap=t-oldTime;
+  if(read.width!==w||read.height!==h||abs(aspect-oldRatio)>.001){
+   now.setSize(w,h);read.setSize(w,h);write.setSize(w,h);frame=0
   }
+  if(gap>.15||gap<0||turn>.091)frame=0;
   oldRatio=aspect;oldTime=t;
-  u.past.value=read.texture;
   u.airOrigin.value.copy(camera.position).multiplyScalar(.001);
-  u.retain.value=frame===0?0:min(frame/(frame+1),.866-.44*sat(camera.quaternion.angleTo(before)*14));
+  u.drift.value.set(1.17*sin(t*.0138),0.,.323*sin(t*.019));
+  motion.subVectors(u.airOrigin.value,u.drift.value).sub(lastOrigin);
+  lastOrigin.subVectors(u.airOrigin.value,u.drift.value);
+  history.past.value=read.texture;
+  history.pixel.value.set(1/w,1/h);
+  history.retain.value=frame===0?0:min(frame/(frame+1),.88-.64*sm(sat(turn/.07)));
   u.jitter.value=(frame*.61803398875)%1.;
+  u.subpixel.value.set(((frame*5)%8-3.5)*1.6/(8*w),([1,6,3,4,0,7,2,5][frame%8]-3.5)*1.6/(8*h));
   const prior=renderer.getRenderTarget();
-  renderer.setRenderTarget(write);renderer.render(cloudy,eye);renderer.setRenderTarget(prior);
+  renderer.setRenderTarget(now);renderer.render(cloudy,eye);
+  renderer.setRenderTarget(write);renderer.render(blended,eye);
+  renderer.setRenderTarget(prior);
   previous.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);before.copy(camera.quaternion);
   visible.value=write.texture;[read,write]=[write,read];frame++
  }
 }
-
 
 function skyline(root){
  // Fill gaps in the horizon with overlapping, increasingly blue ridgelines.
