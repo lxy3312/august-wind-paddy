@@ -290,6 +290,13 @@ function seedAir(){
  puff(1.29,1.474,-7.22,.235,.145,.243,.622);
  puff(1.99,1.556,-7.41,.279,.155,.33,.648);
  puff(.855,1.413,-7.51,.144,.14,.209,.559);
+ // Small broken cumulus on the sunward side of the field.
+ puff(1.236,1.61,-2.32,.304,.227,.389,.964);
+ puff(.994,1.512,-2.26,.288,.172,.332,.712);
+ puff(1.125,1.805,-2.48,.317,.276,.285,.766);
+ puff(.38,1.737,-2.66,.286,.235,.323,.784);
+ puff(2.172,1.715,-2.11,.425,.231,.366,.86);
+ puff(2.589,1.545,-2.08,.32,.22,.471,.883);
  // Periodic multiscale density variations and curl offsets. No projected images.
  const N=64,noise=new Uint8Array(N*N*N*4),lut=new Float32Array(N*N*N);
  for(let i=0;i<lut.length;i++)lut[i]=next();
@@ -351,6 +358,10 @@ function seedAir(){
 }
 
 
+const daylight={
+ lightDir:{value:vec(.477,.516,-.711).normalize()},
+ throughCloud:{value:null},canopy:{value:null},plot:{value:vec()},fieldEye:{value:camera.position}
+};
 function fieldSky(root){
  const {weather,noise}=seedAir();
  function volume(bytes,w,h,d,format,wrap){
@@ -365,32 +376,14 @@ function fieldSky(root){
  let read=target(),write=target(),frame=0,oldTime=-10,oldRatio=0;
  const size=new T.Vector2(),previous=new T.Matrix4(),before=new T.Quaternion();
  const u={
-   clock:fx.clock,waterField:{value:cloudMap},currents:{value:vortices},drift:{value:vec()},
+   clock:{value:9},lightDir:daylight.lightDir,waterField:{value:cloudMap},currents:{value:vortices},drift:{value:vec()},
    jitter:{value:0},subpixel:{value:new T.Vector2()},invLens:{value:camera.projectionMatrixInverse},eyeMatrix:{value:camera.matrixWorld},
    airOrigin:{value:vec()}
  };
  const screen=new T.PlaneGeometry(2,2);
  const cloudy=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.1,3);
  eye.position.z=1;
- const shader=new T.ShaderMaterial({
-  uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,
-  vertexShader:`
-   uniform mat4 invLens,eyeMatrix;
-   uniform vec2 subpixel;
-   varying vec3 viewRay;
-   void main(){
-    vec3 q=(invLens*vec4(position.xy+subpixel,.65,1.)).xyz;
-    viewRay=mat3(eyeMatrix)*q;gl_Position=vec4(position.xy,0.,1.);
-   }`,
-  fragmentShader:`
-   precision highp float;
-   precision highp sampler3D;
-   uniform sampler3D waterField,currents;
-   uniform vec3 airOrigin,drift;
-   uniform float clock,jitter;
-   varying vec3 viewRay;
-   const vec3 lightDir=vec3(.477,.516,-.711);
-   const vec3 airTint=vec3(.896,.943,.984);
+ const medium=`
    float noiseAt(vec3 p){
      return textureLod(currents,(p+.5)/64.,0.).r-.5;
    }
@@ -413,6 +406,65 @@ function fieldSky(root){
      }
      return smoothstep(.12,.36,water)*smoothstep(-.089,.476,d)*smoothstep(1.035,1.39+.235*flow.r,p.y)*(1.-smoothstep(19.64,23.9,edge));
    }
+`;
+ // Trace light to each patch of the valley using the same kilometre-space density as the sky.
+ // Filtering the 4 m cells gives the edge of a cloud a penumbra on the ground.
+ const lightMap=new T.WebGLRenderTarget(64,64,{depthBuffer:false,stencilBuffer:false,
+   minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,generateMipmaps:true});
+ daylight.throughCloud.value=lightMap.texture;
+ const lightScene=new T.Scene();
+ mesh(lightScene,screen,new T.ShaderMaterial({uniforms:u,depthWrite:false,depthTest:false,toneMapped:false,
+  vertexShader:`
+   varying vec2 ground;
+   void main(){
+    ground=position.xy*.128;
+    gl_Position=vec4(position.xy,0.,1.);
+   }`,
+  fragmentShader:`
+   precision highp float;
+   precision highp sampler3D;
+   uniform sampler3D waterField,currents;
+   uniform float clock;
+   uniform vec3 lightDir,drift;
+   varying vec2 ground;
+   ${medium}
+   void main(){
+    vec2 slope=lightDir.xz/lightDir.y;
+    float shear=.22*sin(clock*.017);
+    const float dz=4.18/144.;
+    float depth=0.;
+    float stagger=.25+.5*mod(gl_FragCoord.x+gl_FragCoord.y,2.);
+    for(int i=0;i<144;i++){
+     float h=1.035+(float(i)+stagger)*dz;
+     vec2 xz=ground+h*slope-drift.xz;
+     vec3 p=vec3(xz.x-shear*(h-1.3),h,xz.y);
+     depth+=density(p,true);
+     if(depth>12.)break;
+    }
+    float clarity=exp(-8.45*depth*dz/lightDir.y);
+    gl_FragColor=vec4(vec3(clarity),1.);
+   }`
+ })).frustumCulled=false;
+ const shader=new T.ShaderMaterial({
+  uniforms:u,depthTest:false,depthWrite:false,toneMapped:false,
+  vertexShader:`
+   uniform mat4 invLens,eyeMatrix;
+   uniform vec2 subpixel;
+   varying vec3 viewRay;
+   void main(){
+    vec3 q=(invLens*vec4(position.xy+subpixel,.65,1.)).xyz;
+    viewRay=mat3(eyeMatrix)*q;gl_Position=vec4(position.xy,0.,1.);
+   }`,
+  fragmentShader:`
+   precision highp float;
+   precision highp sampler3D;
+   uniform sampler3D waterField,currents;
+   uniform vec3 airOrigin,drift;
+   uniform float clock,jitter;
+   varying vec3 viewRay;
+   uniform vec3 lightDir;
+   const vec3 airTint=vec3(.896,.943,.984);
+   ${medium}
    float extinction(vec3 p){
     // A second ray points at the sun. Closely spaced steps resolve the sunlit fringe.
     float depth=.070*density(p+lightDir*.052,true);
@@ -463,7 +515,8 @@ function fieldSky(root){
      // trilinear filtering and the vertical shear in the wind.
      float skip=(22.08*textureLod(waterField,gridCoord(p),0.).g-1.035)*.88;
      float span=farT-nextT;
-     float ds=min(span,max(minimumStep+.0068*nextT,.44*span/float(STEPS-i)));
+     float scale=1.-.48*smoothstep(.92,.991,mu)*(1.-smoothstep(3.6,4.2,nextT));
+     float ds=min(span,max((minimumStep+.0068*nextT)*scale,.35*span/float(STEPS-i)));
      if(skip>ds){nextT+=skip;continue;}
      float t=nextT+off*ds;
      p+=off*ds*direction;
@@ -559,6 +612,7 @@ function fieldSky(root){
  }`}));
  panel.frustumCulled=false;panel.renderOrder=20;
  return t=>{
+  t+=9;u.clock.value=t;
   renderer.getDrawingBufferSize(size);
   const aspect=size.x/size.y,cap=(coarse?228000:568000)*quality;
   const factor=min(1,sqrt(cap/(size.x*size.y)));
@@ -579,6 +633,7 @@ function fieldSky(root){
   u.jitter.value=(frame*.61803398875)%1.;
   u.subpixel.value.set(((frame*5)%8-3.5)*1.6/(8*w),([1,6,3,4,0,7,2,5][frame%8]-3.5)*1.6/(8*h));
   const prior=renderer.getRenderTarget();
+  renderer.setRenderTarget(lightMap);renderer.render(lightScene,eye);
   renderer.setRenderTarget(now);renderer.render(cloudy,eye);
   renderer.setRenderTarget(write);renderer.render(blended,eye);
   renderer.setRenderTarget(prior);
@@ -806,27 +861,47 @@ function riceShape(lod,grass=false){
  }
  let geo=new T.BufferGeometry();
  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('vein',new T.Float32BufferAttribute(veins,4));
- geo.setIndex(ix);geo.computeBoundingSphere();geo.boundingSphere.radius+=.396;return geo
+ geo.setIndex(ix);geo.computeVertexNormals();geo.computeBoundingSphere();geo.boundingSphere.radius+=.396;return geo
 }
+// Project the scene onto the y=0 plane along the sun ray. Units below are metres.
+const solar=`
+ uniform vec3 lightDir;
+ vec2 intercept(vec3 p){return p.xz-lightDir.xz*(p.y/lightDir.y);}
+`;
 const lightField=`
-float cover(vec2 p,float t){
- float path=.168*p.x-.135*p.y-t*.366;
- float shape=sin(path+.455*sin(.205*p.y-.08*t))+.346*cos(.325*p.x+.199*p.y-t*.103)+.149*sin(.61*p.y+.053*t);
- return smoothstep(.025,.752,shape);
-}`;
-function riceMaterial(){
- return new T.ShaderMaterial({side:T.DoubleSide,uniforms:fx,
- vertexShader:`
- uniform float clock;uniform vec3 impact;
+ ${solar}
+ uniform sampler2D throughCloud;
+ float sunshine(vec3 p){
+  vec2 uv=intercept(p)/256.+.5;
+  float direct=textureLod(throughCloud,uv,1.).r;
+  return smoothstep(.028,1.,direct);
+ }
+`;
+const leafCover=`
+ uniform sampler2D canopy;
+ uniform vec3 plot;
+ float occlusion(vec3 p){
+   vec2 delta=(intercept(p)-plot.xy)*plot.z;
+   float border=max(abs(delta.x),abs(delta.y));
+   if(border>=.5||p.y>1.18)return 0.;
+   vec3 layers=texture2D(canopy,.5+delta).rgb;
+   float thin=mix(layers.r,layers.g,smoothstep(.14,.505,p.y));
+   thin=mix(thin,layers.b,smoothstep(.505,.818,p.y));
+   return thin*(1.-smoothstep(.818,1.149,p.y))*(1.-smoothstep(.365,.49,border));
+ }
+`;
+// Both the light pass and the eye pass bend the same vertices, including the gust from a click.
+const stalkInputs=`
+ uniform float clock;
+ uniform vec3 impact,fieldEye;
  attribute vec4 vein;
- varying vec3 plant,details;
- ${lightField}
- void main(){
+`;
+const bendStalk=`
   vec3 pos=(instanceMatrix*vec4(position,1.)).xyz;
   vec2 root=instanceMatrix[3].xz;
   float seed=fract(dot(root,vec2(5.9541,3.8361)));
   float t=clock;
-  vec2 distV=root-cameraPosition.xz;
+  vec2 distV=root-fieldEye.xz;
   float distanceToEye=length(distV);
   float h=position.y;
   float weight=h*h;
@@ -844,61 +919,172 @@ function riceMaterial(){
   if(vein.z>3.5)weight*=3.5;
   pos.xz+=weight*wind;
   pos.y-=.455*weight*dot(wind,wind);
-  vec3 sight=normalize(pos-cameraPosition);
-  float nearView=1.-smoothstep(2.0,11.,distanceToEye);
-  float back=clamp(dot(sight,normalize(vec3(.61,.66,-.91))),.0,1.);
-  float tint=clamp(.151+.347*vein.y+.253*seed+.12*sin(root.x*.736+root.y*.404)+.12*sheet,0.,1.);
-  float gleam=smoothstep(.43,.84,sheet+.172*vein.y+.074*seed);
-  float shade=cover(root,t);
-  float openness=smoothstep(.21,.955,h);
-  vec3 base=vec3(.042,.149,.071);
-  vec3 tip=mix(vec3(.072,.386,.169),vec3(.789,.934,.244),tint);
-  tip+=vec3(.163,.155,.067)*gleam+vec3(.275,.213,.063)*pow(back,2.6);
-  vec3 leaf=mix(base,tip,.064+.936*openness);
-  leaf+=vec3(.037,.065,.008)*sin(6.103*seed+root.y*1.33)*openness;
-  if(vein.z>.5&&vein.z<3.){
-    vec3 husk=mix(vec3(.357,.572,.103),vec3(.966,.925,.427),vein.y*.62+.38*seed);
-    leaf=mix(leaf,husk,vein.z>1.5 ? .94:.63);
-    leaf+=.095*max(vein.x,0.)+.097*gleam;
+`;
+function leafShadows(groups,edge){
+ const n=coarse?640:1024,span=coarse?7.04:9.216,unit=span/n;
+ const map=new T.WebGLRenderTarget(n,n,{depthBuffer:false,stencilBuffer:false,samples:coarse?0:2,
+    minFilter:T.LinearFilter,magFilter:T.LinearFilter,generateMipmaps:false});
+ daylight.canopy.value=map.texture;
+ const scene=new T.Scene(),eye=new T.OrthographicCamera(-1,1,1,-1,.1,3);
+ eye.position.z=1;
+ // Each colour channel stores one minus the product of leaf transmittances above a
+ // different height. A translucent blade dims its neighbours without blackening them.
+ const cast=new T.ShaderMaterial({
+   uniforms:{clock:fx.clock,impact:fx.impact,fieldEye:daylight.fieldEye,plot:daylight.plot,lightDir:daylight.lightDir},
+   vertexShader:`
+    ${stalkInputs}
+    ${solar}
+    uniform vec3 plot;
+    varying vec2 blocker;
+    void main(){
+     ${bendStalk}
+     blocker=vec2(pos.y,vein.z);
+     gl_Position=vec4(2.*(intercept(pos)-plot.xy)*plot.z,0.,1.);
+    }`,
+   fragmentShader:`
+    varying vec2 blocker;
+    void main(){
+     float a=blocker.y>3.5?.57:(blocker.y>.5?.64:.48);
+     vec3 mask=smoothstep(vec3(.155,.548,.856),vec3(.254,.671,.964),vec3(blocker.x));
+     gl_FragColor=vec4(mask*a,1.);
+    }`,
+   depthTest:false,depthWrite:false,side:T.DoubleSide,transparent:true,forceSinglePass:true,toneMapped:false,
+   blending:T.CustomBlending,blendEquation:T.AddEquation,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcColorFactor
+ });
+ // Batch only potential casters. Test the swept volume between the crown and
+ // its projected footprint, so even offscreen plants can shade visible ground.
+ const buckets=new Map(),frustum=new T.Frustum(),matrix=new T.Matrix4();
+ const grid=daylight.plot.value,L=daylight.lightDir.value;
+ function collect(source,grass){
+  if(!source.visible||source.count===0)return;
+  let batch=buckets.get(source.geometry);
+  if(!batch){
+   batch=new T.InstancedMesh(source.geometry,cast,6144);
+   batch.count=0;batch.frustumCulled=batch.matrixAutoUpdate=false;
+   batch.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   buckets.set(source.geometry,batch);scene.add(batch)
   }
-  if(vein.z>3.5)leaf=mix(vec3(.12,.263,.054),vec3(.665,.774,.155),vein.w*vein.y);
+  const mat=source.instanceMatrix.array,buffer=batch.instanceMatrix.array;
+  const r=grass ? .29 : .61,extent=span*.5+r;
+  each:for(let i=0;i<source.count*16;i+=16){
+   const x=mat[i+12],z=mat[i+14],h=grass ? .43 : 1.23*mat[i+5];
+   const sx=-h*L.x/L.y,sz=-h*L.z/L.y;
+   if(x<grid.x-extent||x+sx>grid.x+extent||z+sz<grid.y-extent||z>grid.y+extent)continue;
+   const pad=r+(fx.clock.value-fx.impact.value<3.6 ? .56 : 0.);
+   for(const plane of frustum.planes){
+     const N=plane.normal;
+     const edge=x*N.x+z*N.z+plane.constant+max(0,h*N.y,sx*N.x+sz*N.z);
+     if(edge < -pad)continue each
+   }
+   let dest=batch.count++*16;
+   for(let j=0;j<16;j++)buffer[dest+j]=mat[i+j]
+  }
+ }
+ return ()=>{
+  // Snap in light space to prevent the shadow texels from swimming as the camera moves.
+  grid.set(round((px-.47)/unit)*unit,round((pz+.61)/unit)*unit,1/span);
+  frustum.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  for(const b of buckets.values())b.count=0;
+  collect(edge,true);
+  for(const group of groups){
+    const {cx,cz,blocks}=group;
+    if(abs(cx-grid.x-.64)<span*.5+2.39&&abs(cz-grid.y+.93)<span*.5+2.62)collect(blocks,false)
+  }
+  for(const b of buckets.values()){
+   b.visible=b.count>0;if(!b.visible)continue;
+   b.instanceMatrix.clearUpdateRanges();b.instanceMatrix.addUpdateRange(0,b.count*16);
+   b.instanceMatrix.needsUpdate=true
+  }
+  const prior=renderer.getRenderTarget();
+  renderer.setRenderTarget(map);renderer.render(scene,eye);renderer.setRenderTarget(prior)
+ }
+}
+function riceMaterial(){
+ return new T.ShaderMaterial({side:T.DoubleSide,uniforms:{...fx,...daylight},
+ vertexShader:`
+ ${stalkInputs}
+ ${lightField}
+ varying vec3 plant,directGain,details,worldAt;
+ void main(){
+  ${bendStalk}
+  worldAt=pos;
+  vec3 toEye=normalize(fieldEye-pos);
+  float nearView=1.-smoothstep(2.,11.,distanceToEye);
   float farField=smoothstep(9.,42.,distanceToEye);
-  leaf=mix(leaf,vec3(.438,.697,.145)+vec3(.11,.098,.028)*sheet,.61*farField);
-  vec3 shadowed=leaf*vec3(.27,.53,.72)+vec3(.009,.039,.116+.058*openness);
-  leaf=mix(leaf,shadowed,shade*.95);
-  leaf+=vec3(.22,.215,.106)*wave*openness;
+  float openness=smoothstep(.16,.937,h);
+  float tint=clamp(.162+.363*vein.y+.231*seed+.099*sin(root.x*.736+root.y*.404)+.079*sheet,0.,1.);
+  float gleam=smoothstep(.438,.84,sheet+.17*vein.y+.078*seed);
+  vec3 base=vec3(.048,.162,.075);
+  vec3 tip=mix(vec3(.064,.375,.135),vec3(.769,.895,.226),tint);
+  vec3 leaf=mix(base,tip,.078+.922*openness);
+  leaf+=vec3(.03,.067,.011)*sin(6.103*seed+root.y*1.33)*openness;
+  bool panicle=vein.z>.5&&vein.z<3.;
+  if(panicle){
+   vec3 husk=mix(vec3(.353,.561,.113),vec3(.934,.871,.378),vein.y*.62+.38*seed);
+   leaf=mix(leaf,husk,vein.z>1.5?.934:.63);
+  }
+  if(vein.z>3.5){
+   leaf=mix(vec3(.089,.226,.051),vec3(.607,.763,.129),vein.w*vein.y);
+   openness=vein.w*.87;
+  }
+  leaf=mix(leaf,vec3(.423,.651,.155)+vec3(.102,.107,.021)*sheet,.61*farField);
+  // Tilt the leaf normal with the local derivative of the wind displacement.
+  vec3 N=mat3(instanceMatrix)*normal;
+  N.y-=2.*h*dot(N.xz,wind);
+  N=normalize(N+vec3(0.,.0001,0.));
+  if(dot(N,toEye)<0.)N=-N;
+  float incidence=dot(N,lightDir);
+  float diffuse=abs(incidence);
+  float through=max(0.,-incidence);
+  float towardSun=max(0.,dot(-toEye,lightDir));
+  vec3 halfway=normalize(lightDir+toEye+vec3(0.,.0001,0.));
+  float reflection=pow(max(0.,dot(N,halfway)),23.)*smoothstep(.045,.33,incidence);
+  float sky=openness*(.64+.36*abs(N.y));
+  vec3 cool=leaf*vec3(.462,.63,.82)+vec3(.006,.024,.066)+sky*vec3(.018,.027,.091);
+  float strength=.83+.245*diffuse+.049*openness;
+  vec3 warm=leaf*vec3(1.071,1.036,.905)*strength;
+  warm+=openness*vec3(1.,.79,.25)*(.105*through+.089*gleam+.116*towardSun*towardSun);
+  warm+=openness*vec3(1.,.939,.699)*(.264*reflection+.042*wave);
+  if(panicle)warm+=vec3(.097,.084,.047)*(.8*max(vein.x,0.)+.62*gleam+.34*diffuse);
+  warm=min(warm,vec3(.847))+.152*(1.-exp(-6.55*max(warm-.847,vec3(0.))));
+  float beam=sunshine(pos);
   float fog=1.-exp(-.00014*distanceToEye*distanceToEye);
-  plant=mix(leaf,vec3(.747,.861,.828),fog);
-  details=vec3(vein.x,nearView*openness*(1.-.58*shade),vein.z);
+  plant=mix(cool,vec3(.747,.861,.828),fog);
+  directGain=(warm-cool)*beam*(1.-fog);
+  details=vec3(vein.x,nearView*openness*(.37+.63*beam),vein.z);
   gl_Position=projectionMatrix*viewMatrix*vec4(pos,1.);
  }`,
  fragmentShader:`
- varying vec3 plant,details;
+ ${solar}
+ ${leafCover}
+ varying vec3 plant,directGain,details,worldAt;
  void main(){
+  float lit=1.-.82*occlusion(worldAt);
   float side=details.x;
-  float stripe=.051*(1.-smoothstep(.015,.093,abs(side)))+.082*smoothstep(.85,1.,side)-.051*smoothstep(.015,.093,-side);
-  stripe+=.013*sin(58.*side)+.005*sin(172.*side);
-  vec3 c=plant+details.y*stripe*vec3(1.,1.,.68);
-  if(details.z>1.5&&details.z<2.5)c+=.068*details.y*side;
+  float stripe=.045*(1.-smoothstep(.015,.093,abs(side)))+.056*smoothstep(.85,1.,side)-.044*smoothstep(.015,.093,-side);
+  stripe+=.009*sin(58.*side)+.004*sin(172.*side);
+  vec3 c=plant+lit*directGain+details.y*stripe*vec3(1.,1.,.68)*(.49+.51*lit);
+  if(details.z>1.5&&details.z<2.5)c+=.054*details.y*side;
   gl_FragColor=vec4(c,1.);
  }`})
 }
 
-
 function terraces(root){
- const crop=new T.ShaderMaterial({uniforms:fx,side:T.DoubleSide,vertexShader:`
+ const crop=new T.ShaderMaterial({uniforms:{...fx,...daylight},side:T.DoubleSide,vertexShader:`
   varying vec3 at;
   void main(){at=position;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}`,
   fragmentShader:`varying vec3 at;
   uniform float clock;uniform sampler2D randTex;
   ${lightField}
+  ${leafCover}
   float n(vec2 v){return texture2D(randTex,(v+.5)/256.).x;}
   void main(){
     vec2 p=at.xz;
     float range=length(at-cameraPosition);
     float d=abs(p.x+.092*p.y-.52*sin(.284*p.y)-.16);
     float radius=.386+.031*sin(.59*p.y-.34)+.018*sin(1.167*p.y);
-    float shade=cover(p,clock);
+    float beam=sunshine(at);
+    float lit=beam*(1.-occlusion(at));
     float dist=length(at.xz-cameraPosition.xz);
     float hue=.47*n(p*2.23)+.32*n(p*6.74)+.21*n(p*21.46);
     float soil=n(p*vec2(12.,8.))*.351+n(p*39.)*.30+n(p*112.)*.211+n(p*2.1)*.138;
@@ -907,9 +1093,19 @@ function terraces(root){
     float boxy=smoothstep(.08,.48,abs(sin(.178*p.y+.3)))*.07;
     vec3 farColor=mix(vec3(.259,.484,.093),vec3(.638,.812,.189),hue+.128*movement+boxy);
     farColor+=.042*sin(1.441*p.x+.54*p.y);
-    float slant=1.-smoothstep(.0,.54,normalize(cameraPosition-at).y);
-    vec3 wet=mix(vec3(.133,.223,.103),vec3(.519,.783,.803),slant*.67+.1*movement);
-    wet+=smoothstep(.49,.713,n(p*vec2(15.,61.)+clock*.82))*.044;
+    vec3 V=normalize(cameraPosition-at);
+    // A shallow flooded furrow reflects the sky at grazing angles. Only direct light produces glints.
+    vec3 wet=vec3(.097,.182,.114);
+    if(range<7.5){
+     vec2 ripple=vec2(n(p*vec2(6.7,25.)-vec2(clock*.68,clock*1.23)),n(p*vec2(11.,42.)-vec2(.32*clock,-.85*clock)))-.5;
+     vec3 N=normalize(vec3(ripple.x*.187,1.,ripple.y*.247));
+     vec3 reflected=reflect(-V,N);
+     float grazing=pow(1.-clamp(dot(V,N),0.,1.),4.);
+     vec3 sky=mix(vec3(.824,.907,.96),vec3(.125,.453,.736),smoothstep(.013,.63,reflected.y));
+     float alignment=clamp(dot(reflected,lightDir),0.,1.);
+     float sparkle=.17*pow(alignment,22.)+.855*pow(alignment,417.);
+     wet=mix(wet,sky,.099+.76*grazing)+vec3(1.,.913,.676)*sparkle*lit;
+    }
     vec3 c=mix(wet,farColor,smoothstep(1.1,7.5,range));
     float crossLine=abs(p.y+32.45+.046*p.x);
     float ridge=min(d-radius,crossLine-.42);
@@ -921,12 +1117,17 @@ function terraces(root){
     dry*=mix(.53,1.,1.-smoothstep(-.262,.013,ridge));
     float jitter=n(vec2(d*6.,p.y*1.75))*.063;
     dry*=1.-.145*exp(-abs(d+jitter-.18)*18.);
-    float edge=sin(62.*d-24.*p.y+clock*1.936+n(p*8.)*6.)*.5+.5;
-    float castShade=smoothstep(.08,.31,d+.25*hue)*smoothstep(.43,.78,edge);
-    dry*=1.-castShade*.219;
+    // Worn earth and bank normals pick up the same raking light as the leaves.
+    vec3 groundN=normalize(cross(dFdx(at),dFdy(at)));
+    if(groundN.y<0.)groundN=-groundN;
+    float slope=dot(groundN,lightDir)-lightDir.y;
     dry+=.058*smoothstep(.704,.814,n(p*vec2(81.,64.)));
+    dry*=1.+lit*(.368*slope+.134*(hue-.5));
     c=mix(c,dry,path);
-    c=mix(c,c*vec3(.314,.564,.809)+vec3(.024,.031,.127),shade);
+    vec3 diffuse=c*vec3(.48,.643,.791)+vec3(.01,.032,.099);
+    vec3 direct=c*vec3(1.054,1.015,.918);
+    float underWater=(1.-smoothstep(1.,5.2,range))*(1.-path);
+    c=mix(diffuse,direct,mix(lit,.54+.46*lit,underWater));
     c=mix(c,vec3(.753,.866,.835),1.-exp(-.00014*dist*dist));
     gl_FragColor=vec4(c,1.);
   }`});
@@ -983,8 +1184,9 @@ function terraces(root){
     groups.push({blocks,cx,cz,n});root.add(blocks)
    }
  }
+ const drawShadows=leafShadows(groups,edge);
  let prevX=1e4,prevZ=1e4;
- return ()=>{
+ function chooseGeometry(){
   if(hypot(px-prevX,pz-prevZ)<.3)return;
   prevX=px;prevZ=pz;
   for(let {blocks,cx,cz,n} of groups){
@@ -995,9 +1197,30 @@ function terraces(root){
    blocks.geometry=shapes[level];blocks.count=level<3?n:level===3?Math.ceil(n*.51):Math.ceil(n*.26)
   }
  }
+ return ()=>{chooseGeometry();drawShadows()}
 }
 
-
+// Use the same shadow map on the village, pylons and moving train.
+function lightValley(root){
+ root.traverse(object=>{
+  const material=object.material;
+  if(!object.isInstancedMesh||!material.isMeshLambertMaterial)return;
+  material.customProgramCacheKey=()=>'paddy-sun';
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.throughCloud=daylight.throughCloud;
+    shader.uniforms.lightDir=daylight.lightDir;
+    shader.vertexShader=lightField+'\nvarying float valleyLight;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     valleyLight=sunshine((modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz);
+    `);
+    shader.fragmentShader='varying float valleyLight;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`
+     #include <lights_fragment_end>
+     reflectedLight.directDiffuse*=valleyLight;
+     reflectedLight.indirectDiffuse*=mix(vec3(.73,.86,1.),vec3(1.),valleyLight);
+    `);
+  }
+ });
+}
 function field(){
  const root=envs[0],sky=fieldSky(root),turnOver=terraces(root),distance=skyline(root);
  const dancing=new T.Group();root.add(dancing);
@@ -1035,6 +1258,7 @@ function field(){
  for(let i=0;i<stuff.length;i+=3){stuff[i]=ran(-8,8);stuff[i+1]=ran(.84,2.19);stuff[i+2]=ran(-12,8)}
  const motes=new T.BufferGeometry();motes.setAttribute('position',new T.Float32BufferAttribute(stuff,3));
  const pollen=new T.Points(motes,new T.PointsMaterial({size:.0064,color:0xfffbd4,blending:T.AdditiveBlending,transparent:true,opacity:.633,depthWrite:false}));root.add(pollen);
+ lightValley(root);
  return t=>{
   sky(t);turnOver();distance(t);
   flies.forEach(({body,wings},j)=>{
@@ -1590,7 +1814,8 @@ function enter(which){
  px=[.105,0,0,-.233][mode];pz=[0,4.28,2.82,1.728][mode];vx=vz=0;
  taste=cold=lift=evening=weather=rain=fold=pace=0;tall=mode===0;lift=tall?1:0;late=false;
  fx.press.value=0;fx.impact.value.set(0,-100,0);fx.chapter.value=mode;fx.settling.value=fx.shower.value=0;
- sun.position.set(10,13,mode===1?7:-10);
+ if(mode===0)sun.position.copy(daylight.lightDir.value).multiplyScalar(19);
+ else sun.position.set(10,13,mode===1?7:-10);
  sun.color.setHex(0xfff0cf);sun.intensity=mode===1?2.91:2.32;
  ambient.intensity=mode===1?1.61:2.04;ambient.color.setHex(0xe5f5ff);
  sun.castShadow=mode===1||mode===3;
@@ -1744,8 +1969,7 @@ function update(dt){
  dome.position.copy(camera.position);
  if(mode===0){
   fieldStep(time);
-  let shade=sm(sat((sin(.168*px-.135*pz-time*.366+.455*sin(.205*pz-.08*time))+.346*cos(.325*px+.199*pz-time*.103)-.025)/.727));
-  sun.intensity=2.14-.34*shade;ambient.color.setRGB(.851,.937,1)
+  sun.intensity=2.22;ambient.color.setRGB(.851,.937,1)
  }
  if(mode===1){march.update(time);showerStep(time);sun.intensity=2.91-rain*.793;world.fog.density=.039+.021*rain}
  if(mode===2)paint.update(time);
